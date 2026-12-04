@@ -8,3 +8,15 @@ dist/
 build/
 target/
 .DS_Store
+
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+node_modules/
+*.mp4
+notes/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
