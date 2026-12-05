@@ -23,3 +23,6 @@ notes/
 
 .recoverready/
 .recoverready-tools/
+# Synthetic dataset generator output (issue #2) -- generate locally, never commit it.
+/generated/
+*.dataset.zip
