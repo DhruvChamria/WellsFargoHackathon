@@ -14,6 +14,36 @@ def met_label(status, chain_assumed) -> str:
     return status + " (assuming chain complete)" if status == "MET" and chain_assumed else status
 
 
+def impact_html(item: dict) -> str:
+    impact = item.get("impact")
+    if not impact:
+        return ""
+    details = [impact["next_action"], f"Action owner: {impact['owner_role']}"]
+    nominal = impact["rto_overrun_s"]
+    details.append("Time to usable is unavailable." if nominal is None else f"Nominal RTO overrun: {nominal} s.")
+    if impact["sensitivity_overrun_s"]:
+        details.append(f"Upper sensitivity RTO overrun: {impact['sensitivity_overrun_s']} s.")
+    if item.get("bottleneck"):
+        details.append("Dominant delay: " + item["bottleneck"].replace("_", " "))
+    for key, label in (("blocked_in_run", "Blocked dependents"), ("potential_downstream", "Potential downstream impact")):
+        if impact[key]:
+            details.append(f"{label}: {', '.join(impact[key])}")
+    if impact["customer_journey"]:
+        details.append("Customer action at risk: " + impact["customer_journey"])
+    for host in item.get("host_shortfalls", []):
+        def gb(value):
+            return f"{value / 10**9:.3f}"
+
+        details.append(
+            f"{host['target_id']} host: {gb(host['required_bytes'])} GB required, "
+            f"{gb(host['available_bytes'])} GB free before reservations, "
+            f"{gb(host['reserved_bytes'])} GB reserved, {gb(host['shortfall_bytes'])} GB short."
+        )
+    return f"<h3>{text(item['name'])} impact and next action</h3><ul>" + "".join(
+        f"<li>{text(detail)}</li>" for detail in details
+    ) + "</ul>"
+
+
 def report_html(run: dict, decisions: dict, exercises: list[dict]) -> str:
     workloads = run["workloads"]
     rows = []
@@ -62,11 +92,26 @@ def report_html(run: dict, decisions: dict, exercises: list[dict]) -> str:
     evidence = []
     for item in exercises:
         proof = json.loads(item["evidence_json"]) if item.get("evidence_json") else None
+        backup = (proof or {}).get("backup") or {}
+        repository = (
+            f"{backup.get('repository_check', 'Recorded')} · Snapshot {backup['snapshot_id'][:12]}"
+            if backup.get("snapshot_id") else "Unavailable"
+        )
+        provenance = (
+            f"<p>Restic repository check: {text(repository)}.</p>"
+            f"<p>Synthetic rehearsal validation: {text(proof.get('materialization_source'))}.</p>"
+            if proof else ""
+        )
         evidence.append(
             f"<h3>Exercise {text(item['id'])}</h3><p>{text(item['status'])}. "
             f"Measured fixture runtime {text(proof.get('elapsed_s') if proof else None)} s.</p>"
-            + (f"<pre>{text(json.dumps(proof, indent=2))}</pre>" if proof else "")
+            + provenance + (f"<pre>{text(json.dumps(proof, indent=2))}</pre>" if proof else "")
         )
+    dataset = run.get("dataset")
+    dataset_html = (
+        f"<p>Dataset {text(dataset['label'])} · Archive SHA-256 <code>{text(dataset['archive_sha256'])}</code></p>"
+        if dataset else ""
+    )
     return (
         "<!doctype html><html lang='en'><meta charset='utf-8'><title>RecoverReady evidence report</title>"
         "<style>body{font:16px/1.5 system-ui;max-width:78rem;margin:3rem auto;padding:0 1.5rem;color:#152c3c}"
@@ -74,7 +119,7 @@ def report_html(run: dict, decisions: dict, exercises: list[dict]) -> str:
         "1px solid #bac9d4;text-align:left;vertical-align:top}details{margin:1rem 0}pre{overflow-wrap:anywhere;"
         "white-space:pre-wrap}caption{text-align:left;font-weight:700}</style>"
         f"<h1>{text(run['scenario_name'])}</h1><p>Run {text(run['id'])} · Incident {text(run['incident_time'])}</p>"
-        f"<h2>Management summary</h2><p>Overall status <strong>"
+        f"{dataset_html}<h2>Management summary</h2><p>Overall status <strong>"
         f"{text(met_label(run['aggregate_status'], any(item.get('chain_assumed') for item in workloads)))}"
         "</strong>. "
         f"{run['coverage']['scheduled']} of {run['coverage']['total']} workloads scheduled"
@@ -82,7 +127,8 @@ def report_html(run: dict, decisions: dict, exercises: list[dict]) -> str:
            if run['coverage']['blocked'] else ".")
         + " Any estimated time below covers only the scheduled workloads, not the blocked ones. "
           "Workload owners should review the actions below.</p>"
-        f"<ul>{action_items}</ul><h2>Workload decisions</h2><table><caption>Estimated outcomes in seconds</caption>"
+        f"<ul>{action_items}</ul>{''.join(impact_html(item) for item in workloads)}"
+        "<h2>Workload decisions</h2><table><caption>Estimated outcomes in seconds</caption>"
         "<thead><tr><th>Workload</th><th>Status</th><th>Point</th><th>Target</th><th>Data loss</th><th>RPO</th>"
         f"<th>Completion</th><th>RTO</th><th>Bottleneck</th></tr></thead><tbody>{''.join(rows)}</tbody></table>"
         f"<h2>Exercise evidence</h2>{''.join(evidence) or '<p>No exercise was recorded for this run.</p>'}"

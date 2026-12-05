@@ -22,6 +22,8 @@
     <aside class="controls" aria-labelledby="inputs-title">
       <h1 id="inputs-title">Recovery inputs</h1>
       <form id="planner">
+        <label for="dataset">Input catalog</label>
+        <select id="dataset" disabled></select>
         <label for="scenario">Incident scenario</label>
         <select id="scenario" required></select>
         <p id="scenario-description" class="muted"></p>
@@ -36,20 +38,18 @@
             <legend>Backup-chain evidence</legend>
             <label for="chain-assumption">Archive incremental chain</label>
             <select id="chain-assumption">
-              <option value="assumed_complete">Assume self-contained (default)</option>
               <option value="strict">Strict &mdash; require a proven full chain</option>
+              <option value="assumed_complete">Forecast &mdash; assume the chain is complete</option>
             </select>
-            <p class="muted">The organiser archive carries no full-backup lineage evidence for any
-              point. The default assumes each point is self-contained (flagged as
-              <code>chain_assumed</code> on the result); strict mode rejects every point that
-              cannot prove it (<code>CHAIN_UNPROVEN</code>), which blocks every scenario &mdash;
-              switch to see the difference for yourself.</p>
+            <p class="muted">The organizer archive has no full-backup lineage for its incremental
+              points. Use the labelled forecast to explore a plan under the chain assumption.</p>
           </fieldset>
           <fieldset>
             <legend>Destination or source</legend>
             <label for="target">Target</label><select id="target"></select>
             <div class="field-grid">
-              <label for="capacity">Available GB<input id="capacity" type="number" min="0" max="10000000" step="any"></label>
+              <label for="capacity">Repository free GB<input id="capacity" type="number" min="0" max="10000000" step="any"></label>
+              <label for="host-capacity">Host free GB<input id="host-capacity" type="number" min="0" max="10000000" step="any"></label>
               <label for="bandwidth">Mbps<input id="bandwidth" type="number" min="0" max="1000000" step="any"></label>
               <label for="slots">Slots<input id="slots" type="number" min="0" max="32"></label>
             </div>

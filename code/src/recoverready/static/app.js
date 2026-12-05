@@ -108,13 +108,17 @@ function fillSelect(control, options, first) {
 async function updatePointChoices() {
   const selected = field("goal-workload").value;
   const options = field("withdraw");
+  const previous = options.value;
+  const dataset = state.catalog.dataset.id;
   fillSelect(options, [], "Keep all candidate points");
   if (!selected) return;
   try {
-    const page = await request(api + "/catalog/workloads/" + encodeURIComponent(selected) + "/points?limit=200");
-    if (field("goal-workload").value !== selected) return;
+    const page = await request(api + "/catalog/workloads/" + encodeURIComponent(selected) +
+      "/points?limit=200&dataset_id=" + encodeURIComponent(dataset));
+    if (field("goal-workload").value !== selected || state.catalog.dataset.id !== dataset) return;
     fillSelect(options, page.items.map(point => [point.id, point.id + " · " + timeStamp(point.created)]),
       "Keep all candidate points");
+    if (page.items.some(point => point.id === previous)) options.value = previous;
   } catch (error) {
     announce(error.message);
   }
@@ -145,7 +149,7 @@ function setScenario(id) {
   fillSelect(field("goal-workload"), state.catalog.workloads.filter(item => item.id.startsWith("FX-") === fixture)
     .map(item => [item.id, item.name]));
   field("goal-workload").value = active.affected[0];
-  for (const key of ["capacity", "bandwidth", "slots", "rpo", "rto", "priority", "availability"]) field(key).value = "";
+  for (const key of ["capacity", "host-capacity", "bandwidth", "slots", "rpo", "rto", "priority", "availability"]) field(key).value = "";
   field("network-off").checked = false;
   field("credentials-off").checked = false;
   updatePointChoices();
@@ -159,7 +163,10 @@ function getOverrides() {
   const keys = {};
   const targetChanges = {};
   const workloadChanges = {};
-  for (const [id, key] of [["capacity", "available_gb"], ["bandwidth", "bandwidth_mbps"], ["slots", "slots"]]) {
+  for (const [id, key] of [
+    ["capacity", "available_gb"], ["host-capacity", "host_available_gb"],
+    ["bandwidth", "bandwidth_mbps"], ["slots", "slots"]
+  ]) {
     if (field(id).value !== "") targetChanges[key] = field(id).valueAsNumber;
   }
   if (field("network-off").checked) targetChanges.network_available = false;
@@ -248,14 +255,15 @@ function recoveryPoints(run, workload) {
 }
 
 function renderEvidence(panel, exercise, evidence) {
-  panel.replaceChildren(element("h4", "Measured exercise evidence"), badge(evidence.status));
+  panel.replaceChildren(element("h4", "Controlled synthetic rehearsal"), badge(evidence.status));
   if (evidence.error) panel.append(element("p", textFor(evidence.error), "error"));
   if (evidence.elapsed_s !== undefined) panel.append(element("p",
     "Local exercise runtime " + evidence.elapsed_s.toFixed(2) + " s", "muted"));
-  if (evidence.backup) {
-    panel.append(element("p", "restic repository checked · Snapshot " + evidence.backup.snapshot_id.slice(0, 12),
-      "muted"));
-  }
+  const backup = evidence.backup;
+  panel.append(element("p", "Restic repository check · " + (backup?.snapshot_id
+    ? (backup.repository_check || "Recorded") + " · Snapshot " + backup.snapshot_id.slice(0, 12) : "Unavailable"), "muted"));
+  panel.append(element("p", "Synthetic rehearsal validation · " +
+    (evidence.materialization_source || "Materialization evidence unavailable"), "muted"));
   const detail = element("details");
   detail.open = true;
   const checks = evidence.checks || [];
@@ -320,6 +328,31 @@ function appendStat(parent, title, value, detail) {
   parent.append(group);
 }
 
+function impactPanel(workload) {
+  const impact = workload.impact;
+  const panel = element("section", "", "finding");
+  panel.append(element("h4", "Impact and next action"), element("p", impact.next_action),
+    element("p", "Action owner · " + impact.owner_role, "muted"));
+  const nominal = impact.rto_overrun_s === null ? "Time to usable unavailable"
+    : "Nominal RTO overrun · " + seconds(impact.rto_overrun_s);
+  panel.append(element("p", nominal +
+    (impact.sensitivity_overrun_s ? " · Upper sensitivity overrun " + seconds(impact.sensitivity_overrun_s) : ""), "muted"));
+  if (workload.bottleneck) panel.append(element("p", "Dominant delay · " + phaseLabels[workload.bottleneck], "muted"));
+  for (const [ids, label] of [
+    [impact.blocked_in_run, "Blocked dependents"], [impact.potential_downstream, "Potential downstream impact"]
+  ]) {
+    if (ids.length) panel.append(element("p", label + " · " + ids.map(workloadName).join(", "), "muted"));
+  }
+  if (impact.customer_journey) panel.append(element("p", "Customer action at risk · " + impact.customer_journey));
+  const gb = value => (value / 1e9).toLocaleString(undefined, {maximumFractionDigits: 3});
+  for (const host of workload.host_shortfalls || []) {
+    panel.append(element("p", targetName(host.target_id) + " · " + gb(host.required_bytes) + " GB required · " +
+      gb(host.available_bytes) + " GB free before reservations · " + gb(host.reserved_bytes) + " GB reserved · " +
+      gb(host.shortfall_bytes) + " GB short", "muted"));
+  }
+  return panel;
+}
+
 function workloadCard(run, workload) {
   const card = element("article", "", "workload");
   const title = element("div", "", "workload-title");
@@ -344,7 +377,9 @@ function workloadCard(run, workload) {
     card.append(element("p", "⚠ Conditional evidence: integrity or malware-scan status is unknown " +
       "for this point; it was not mandatory for this scenario, so it is capped at AT RISK.", "muted"));
   }
-  if (workload.actions.length) {
+  if (workload.impact) {
+    card.append(impactPanel(workload));
+  } else if (workload.actions.length) {
     const finding = element("div", "", "finding");
     finding.append(element("strong", "What to do next"), element("p", workload.actions[0]));
     card.append(finding);
@@ -367,6 +402,46 @@ function workloadCard(run, workload) {
   return card;
 }
 
+function sameIds(a, b) {
+  return a.length === b.length && a.every(id => b.includes(id));
+}
+
+function runComparison(previous, run) {
+  const panel = element("section", "", "comparison");
+  panel.append(element("h4", "Compare with the previous run"));
+  const coverage = value => value.scheduled + " of " + value.total + " scheduled" +
+    (value.scheduled < value.total ? " · full recovery unavailable" : "");
+  panel.append(element("p", "Previous · " + coverage(previous.coverage) + ". Current · " + coverage(run.coverage) + "."));
+  if (previous.dataset?.id !== run.dataset?.id) {
+    panel.append(element("p", "Dataset · " + (previous.dataset?.label || "Organizer archive") +
+      " → " + (run.dataset?.label || "Organizer archive")));
+  }
+  const sameSchedule = sameIds(previous.schedule, run.schedule);
+  if (sameSchedule && previous.schedule.length) {
+    panel.append(element("p", "Estimated completion for the same scheduled workloads · " +
+      seconds(previous.duration_bounds.nominal_s) + " → " + seconds(run.duration_bounds.nominal_s)));
+  } else if (!sameSchedule) {
+    panel.append(element("p", "Scheduled workload coverage changed. A full-run timing comparison is unavailable."));
+  }
+  const before = new Map(previous.workloads.map(item => [item.workload_id, item]));
+  for (const current of run.workloads) {
+    const old = before.get(current.workload_id);
+    if (!old) continue;
+    const changes = [];
+    if (old.point_id !== current.point_id) changes.push("point " + (old.point_id || "Unavailable") + " → " +
+      (current.point_id || "Unavailable"));
+    if (old.target_id !== current.target_id) changes.push("destination " + targetName(old.target_id) + " → " +
+      targetName(current.target_id));
+    if (old.loss_s !== current.loss_s) changes.push("RPO loss " + seconds(old.loss_s) + " → " + seconds(current.loss_s));
+    if (old.rpo_status !== current.rpo_status) changes.push("RPO " + metLabel(old.rpo_status, old.chain_assumed) +
+      " → " + metLabel(current.rpo_status, current.chain_assumed));
+    if (old.rto_status !== current.rto_status) changes.push("RTO " + metLabel(old.rto_status, old.chain_assumed) +
+      " → " + metLabel(current.rto_status, current.chain_assumed));
+    if (changes.length) panel.append(element("p", current.name + " · " + changes.join(" · ")));
+  }
+  return panel;
+}
+
 function renderRun(run, focus = true) {
   const previous = state.run;
   state.run = run;
@@ -375,19 +450,15 @@ function renderRun(run, focus = true) {
   const banner = element("div", "", "run-header");
   const message = element("div");
   message.append(element("h3", run.scenario_name), element("p", "Incident " + timeStamp(run.incident_time), "muted"));
+  if (run.dataset) message.append(element("p", run.dataset.label + " · SHA-256 " + run.dataset.archive_sha256, "meta"));
   const anyChainAssumed = run.workloads.some(item => item.chain_assumed);
   banner.append(message, badge(
     run.aggregate_status, run.aggregate_status === "MET" && anyChainAssumed ? "(assuming chain complete)" : "",
   ));
   root.append(banner);
-  if (previous?.scenario_id === run.scenario_id && previous.id !== run.id) {
-    const coverageLabel = (coverage) => coverage.blocked > 0
-      ? coverage.scheduled + " of " + coverage.total + " scheduled · full recovery unavailable"
-      : "all " + coverage.total + " scheduled";
-    root.append(element("p", "Previous run " + statusLabels[previous.aggregate_status] + " · " +
-      coverageLabel(previous.coverage) + " · estimated " + seconds(previous.duration_bounds.nominal_s) +
-      " for scheduled work. This run " + statusLabels[run.aggregate_status] + " · " + coverageLabel(run.coverage) +
-      " · estimated " + seconds(run.duration_bounds.nominal_s) + " for scheduled work.", "comparison"));
+  if (previous?.scenario_id === run.scenario_id && previous.id !== run.id &&
+      sameIds(previous.effective_inputs.requested || [], run.effective_inputs.requested || [])) {
+    root.append(runComparison(previous, run));
   }
   if (run.schedule.length > 1) {
     const wave = element("section", "", "waves");
@@ -412,25 +483,42 @@ function renderRun(run, focus = true) {
   announce("Recovery plan complete. " + statusLabels[run.aggregate_status] + ".");
 }
 
+async function loadCatalog(datasetId) {
+  const catalog = await request(api + "/catalog?dataset_id=" + encodeURIComponent(datasetId));
+  state.catalog = catalog;
+  fillSelect(field("dataset"), catalog.datasets.map(item => [item.id, item.label]));
+  field("dataset").value = catalog.dataset.id;
+  const counts = catalog.organizer_counts;
+  field("catalog-summary").textContent = counts.workloads + " workloads, " +
+    counts.jobs.toLocaleString() + " backup jobs, and " + counts.points.toLocaleString() + " recovery points.";
+  field("catalog-provenance").textContent = (catalog.dataset.seed === null ? catalog.provenance
+    : "Seed " + catalog.dataset.seed + " · Derived synthetic replay using the organizer schema.") +
+    " SHA-256 " + catalog.dataset.archive_sha256;
+  return catalog;
+}
+
 async function start() {
   try {
-    const catalog = await request(api + "/catalog");
-    state.catalog = catalog;
-    fillSelect(field("scenario"), catalog.scenarios.map(item => [item.id, item.name]));
-    const counts = catalog.organizer_counts;
-    field("catalog-summary").textContent = counts.workloads + " organizer workloads, " +
-      counts.jobs.toLocaleString() + " backup jobs, and " + counts.points.toLocaleString() + " recovery points.";
-    field("catalog-provenance").textContent = catalog.provenance;
     let run = null;
     const saved = new URLSearchParams(location.search).get("run");
     if (saved) {
       try { run = await request(api + "/runs/" + encodeURIComponent(saved)); }
       catch (error) { announce(error.message); }
     }
+    const catalog = await loadCatalog(run?.dataset?.id || "organizer");
+    fillSelect(field("scenario"), catalog.scenarios.map(item => [item.id, item.name]));
     const id = run && catalog.scenarios.some(item => item.id === run.scenario_id) ?
       run.scenario_id : catalog.defaults.scenario_id;
     field("scenario").value = id;
     setScenario(id);
+    if (run) {
+      const requested = run.effective_inputs.requested || [];
+      for (const item of document.querySelectorAll('input[name="affected"]')) {
+        item.checked = requested.includes(item.value);
+      }
+      field("chain-assumption").value = run.effective_inputs.request?.chain_assumption || "strict";
+    }
+    field("dataset").disabled = false;
     field("run").disabled = false;
     if (run) renderRun(run, false);
   } catch (error) {
@@ -440,6 +528,26 @@ async function start() {
   }
 }
 
+field("dataset").addEventListener("change", async event => {
+  const picker = event.target;
+  const previous = state.catalog.dataset.id;
+  const notice = field("form-error");
+  picker.disabled = true;
+  field("run").disabled = true;
+  notice.hidden = true;
+  try {
+    const current = await loadCatalog(picker.value);
+    state.scenario = current.scenarios.find(item => item.id === state.scenario.id);
+    await updatePointChoices();
+  } catch (error) {
+    picker.value = previous;
+    notice.textContent = error.message;
+    notice.hidden = false;
+  } finally {
+    picker.disabled = false;
+    field("run").disabled = false;
+  }
+});
 field("scenario").addEventListener("change", event => setScenario(event.target.value));
 field("goal-workload").addEventListener("change", updatePointChoices);
 field("planner").addEventListener("submit", async event => {
@@ -455,11 +563,12 @@ field("planner").addEventListener("submit", async event => {
     return;
   }
   button.disabled = true;
+  field("dataset").disabled = true;
   field("plan-output").setAttribute("aria-busy", "true");
   try {
     const run = await request(api + "/runs", {
       scenario_id: state.scenario.id, workload_ids: selected, overrides: getOverrides(),
-      chain_assumption: field("chain-assumption").value || "assumed_complete",
+      chain_assumption: field("chain-assumption").value || "strict", dataset_id: state.catalog.dataset.id,
     });
     renderRun(run);
   } catch (error) {
@@ -467,6 +576,7 @@ field("planner").addEventListener("submit", async event => {
     notice.hidden = false;
   } finally {
     button.disabled = false;
+    field("dataset").disabled = false;
     field("plan-output").setAttribute("aria-busy", "false");
   }
 });

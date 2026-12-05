@@ -65,6 +65,7 @@ summary { font-weight: 680; }
 .error { color: var(--bad); font-weight: 600; font-size: .86rem; }
 .catalog { margin-top: 1rem; padding-bottom: 0; }
 .catalog p + p { margin-top: .45rem; }
+#catalog-provenance, .run-header .meta { overflow-wrap: anywhere; }
 .result { min-width: 0; }
 .result-title { display: flex; justify-content: space-between; align-items: center; gap: .6rem; margin: .25rem 0 1.05rem; }
 .result-title h2 { font-size: clamp(1.55rem, 3vw, 2.45rem); letter-spacing: -.045em; }
@@ -76,6 +77,8 @@ summary { font-weight: 680; }
 .run-header h3 { font-size: clamp(1.15rem,3vw,1.65rem); letter-spacing: -.026em; }
 .run-header p { margin-top: .27rem; }
 .comparison { margin: -.15rem 0 .9rem; font-size: .85rem; color: var(--muted); }
+.comparison h4 { margin-bottom: .25rem; }
+.comparison p + p { margin-top: .2rem; }
 .workload { background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 1.05rem 1.25rem; margin: .88rem 0; }
 .workload-title { display: flex; align-items: flex-start; justify-content: space-between; gap: .8rem; padding-bottom: .7rem; }
 .workload-title h3 { font-size: 1.17rem; letter-spacing: -.02em; }

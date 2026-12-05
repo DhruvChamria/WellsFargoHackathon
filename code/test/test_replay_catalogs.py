@@ -65,6 +65,9 @@ def test_replay_decision_and_controls_persist(tmp_path):
         }).status_code == 409
     with TestClient(create_app(tmp_path)) as client:
         assert client.get(f"{runs}/{right['id']}").json() == right
+        report = client.get(f"{runs}/{right['id']}/report").text
+        assert right["dataset"]["archive_sha256"] in report
+        assert "RP00735" in report
 
 
 def test_bank_impact_reports_host_shortfall_and_validated_completion(tmp_path):
