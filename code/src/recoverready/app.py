@@ -232,7 +232,10 @@ def create_app(state_dir: Path | None = None, restic_binary: str | None = None) 
 
     @app.get("/", include_in_schema=False)
     def home():
-        return HTMLResponse((STATIC / "index.html").read_text(encoding="utf-8"))
+        page = STATIC / "index.html"
+        if not page.is_file():
+            return JSONResponse({"service": "RecoverReady API", "health": "/health", "api_schema": "/openapi.json"})
+        return HTMLResponse(page.read_text(encoding="utf-8"))
 
     @app.get("/favicon.ico", include_in_schema=False)
     def favicon():
@@ -241,9 +244,10 @@ def create_app(state_dir: Path | None = None, restic_binary: str | None = None) 
     @app.get("/assets/{name}", include_in_schema=False)
     def asset(name: str):
         media = {"app.js": "text/javascript", "styles.css": "text/css"}.get(name)
-        if not media:
+        path = STATIC / name
+        if not media or not path.is_file():
             error(404, "ASSET_NOT_FOUND", "This asset is unavailable.")
-        return Response((STATIC / name).read_bytes(), media_type=media)
+        return Response(path.read_bytes(), media_type=media)
 
     @app.get("/health")
     def health():

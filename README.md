@@ -18,13 +18,13 @@ A completed backup leaves four questions open. Which recovery point can we trust
 
 RecoverReady checks copy trust and target feasibility before allocating bandwidth, destination slots and capacity. It schedules dependencies before consumers and retains the reason for each rejected point or destination. Results show modeled RPO loss and RTO, scheduled coverage, operating actions and downstream impacts. Business labels and owner roles are synthetic.
 
-The console opens in **Strict** mode. The archive supplies 1,499 incremental points without verified full ancestry. **Forecast** mode lets an engineer explore a conditional plan under an explicit chain assumption. A modeled verdict, a local restic snapshot and a synthetic rehearsal validator are shown as separate evidence.
+The Field Report opens with the accidental file deletion scenario. The archive supplies 1,499 incremental points without verified full ancestry. In **Change recovery assumptions**, use **Strict** to require a proven chain or **Assume self-contained** to explore a labeled forecast. The report displays modeled results separately from measured rehearsal evidence.
 
 ### One-field recovery replay
 
-1. Select **Identity replay · baseline**, scenario `SCN002`, and workload `WL009` only. Enable **Forecast** under Change recovery assumptions. The baseline picks `RP00733`, 7 minutes before the incident.
-2. Change the dataset to **Identity replay · latest point failed integrity** and plan again. Exactly one input field has changed. The planner rejects `RP00733` and moves to `RP00735`, 25 minutes before the incident. The estimated validation time remains 3,020 seconds. The run and report retain the archive SHA-256.
-3. On the same run scope, set `TGT003` host free space to 100 GB to see the 50 GB shortfall and potential Mobile Banking impact. At 150 GB, reduce bandwidth from 800 to 100 Mbps to see the completion estimate move from 3,020 to 13,520 seconds.
+1. Select **Accidental file deletion** and plan recovery for **Document server**. The planner selects `FX-LINUX-P1`.
+2. Under **Change recovery assumptions**, withdraw `FX-LINUX-P1` and plan again. The new run shows **Blocked** and explains why recovery cannot proceed.
+3. Select **Keep all candidate points**, set the vault bandwidth to `1` Mbps and plan again. The comparison shows the impact on the recovery estimate.
 
 The other paths cover ransomware, accidental deletion, database corruption, Kubernetes workload loss and an unavailable component. The approved file and SQLite exercises record genuine local restic checks and verify materialized synthetic data independently. See the [technical note](docs/TECHNICAL-NOTE.md), [decision evidence](artifacts/evidence/) and [demo](artifacts/demo/DEMO.md).
 
@@ -32,13 +32,13 @@ The other paths cover ransomware, accidental deletion, database corruption, Kube
 
 | Question | Where |
 |---|---|
-| What does a careless planner get wrong? | Readiness tools, Compare strategies |
+| What does a different planner strategy change? | `POST /api/v1/compare` |
 | Which component is blocking, and what if it returns? | Scenario "Recovery component unavailable" |
 | What if the key service or identity is down? | The two outage scenarios |
 | Where are the dependency traps? | Scenario "Circular dependency (injected edge)" |
-| How ready is the whole estate today? | Readiness tools, Portfolio readiness |
-| Do the recovery checks catch a bad result? | Readiness tools, Failure exercise |
-| Has a stored result been altered? | Readiness tools, Verify evidence chain |
+| How ready is the whole estate today? | `GET /api/v1/readiness` |
+| Do the recovery checks catch a bad result? | `GET /api/v1/drills` and `POST /api/v1/drills/{name}` |
+| Has a stored result been altered? | `GET /api/v1/audit/verify` |
 
 All of these are forecasts or seeded simulations. [Research coverage](artifacts/arch/RESEARCH_COVERAGE.md) lists what is built, simulated and left out.
 
@@ -46,15 +46,19 @@ All of these are forecasts or seeded simulations. [Research coverage](artifacts/
 
 ![RecoverReady decision and rehearsal architecture](artifacts/arch/architecture.svg)
 
-One container serves the console and API. The catalog adapter validates the organizer archive and same-schema generated variants. The Python planner evaluates trust, target and capacity constraints, then orders the work on a shared resource calendar. SQLite preserves each run and its evidence. The rehearsal runs inside an app-owned local workspace. See [architecture and topology](ARCHITECTURE.md).
+Next.js serves Field Report and forwards its API requests to FastAPI. The catalog adapter validates the organizer archive and same-schema generated variants. The Python planner evaluates trust, target and capacity constraints, then orders the work on a shared resource calendar. SQLite preserves each run and its evidence. The rehearsal runs inside an app-owned local workspace. See the [API contract](code/src/recoverready/static/INTEGRATION.md) and [simulator architecture](ARCHITECTURE.md).
 
 ## How to run
+
+On Windows, double-click [Start Field Report.bat](code/src/recoverready/static/Start%20Field%20Report.bat). The launcher starts FastAPI and Next.js, then opens Field Report in your browser. See the [frontend README](code/src/recoverready/static/README.md) for Python dependencies, manual startup, and integration tests.
+
+To run the simulator API in Docker:
 
 ```sh
 docker compose up --build
 ```
 
-Open `http://127.0.0.1:8080`. Readiness is at `http://127.0.0.1:8080/health`. Compose publishes on loopback. To run the organizer's local build, offline tests and startup checks from the repository root:
+The API is on `http://127.0.0.1:8080` and readiness is at `/health`. Start Next.js separately from `code/src/recoverready/static` and open `http://127.0.0.1:3000` for Field Report. To run the organizer's local build, offline tests and startup checks from the repository root:
 
 ```sh
 bash .github/scripts/self-check.sh
@@ -71,7 +75,7 @@ The image installs dependencies at build time. Planning, tests, reports and rehe
 ## Tech stack
 
 - Python 3.12, FastAPI and Uvicorn for the decision service.
-- HTML, CSS and JavaScript served locally with no frontend build step.
+- Next.js 16.5 App Router, React 19.3, and the original Field Report CSS.
 - SQLite for run history, idempotency and rehearsal evidence.
 - Debian-packaged restic for snapshots and repository data checks on synthetic fixtures.
 
