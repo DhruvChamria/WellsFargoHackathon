@@ -182,6 +182,19 @@ def test_mandatory_scenario_component_unavailable_blocks_and_names_it(catalog):
     assert any("FX-LINUX" in action for action in by_id["FX-KUBE"]["actions"])
 
 
+def test_host_capacity_check_accounts_for_already_reserved_bytes(catalog):
+    """A second workload sharing the same destination host must not be allowed to silently
+    oversubscribe it: HOST_CAPACITY_SHORT must account for bytes a prior workload in the same run
+    already reserved, not just its own size (gemini, issue #1 BUILD REVIEW 7)."""
+    tight_host = {"targets": {"FX-VAULT": {"host_available_gb": 0.004196}}}  # fits FX-LINUX alone, not both
+    computed = plan(catalog, "FX-KUBE-LOSS", overrides=tight_host)
+    by_id = {item["workload_id"]: item for item in computed.public["workloads"]}
+    assert by_id["FX-LINUX"]["status"] == "MET"
+    assert by_id["FX-KUBE"]["status"] == "BLOCKED"
+    assert "HOST_CAPACITY_SHORT" in by_id["FX-KUBE"]["reasons"]
+    assert any("host needs" in action and "FX-VAULT" in action for action in by_id["FX-KUBE"]["actions"])
+
+
 def test_mandatory_scenario_host_capacity_shortage_blocked_with_shortfall(catalog):
     """Host-side capacity shortage (distinct from repository capacity): e.g. a workload needing
     ~4.2 MB of destination-host scratch space against ~2 MB free (same ratio as a 200 GB/100 GB

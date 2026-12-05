@@ -116,7 +116,7 @@ def assess_target(target: Target, incident: Scenario, platform: str, size: int, 
         ("NETWORK_DOWN", not target.network_available),
         ("CREDENTIAL_UNAVAILABLE", not target.credential_available),
         ("CAPACITY_SHORT", size + reserved > target.available_bytes),
-        ("HOST_CAPACITY_SHORT", target.host_available_bytes is not None and size > target.host_available_bytes),
+        ("HOST_CAPACITY_SHORT", target.host_available_bytes is not None and size + reserved > target.host_available_bytes),
         ("NO_SLOT", target.slots <= 0),
         ("NO_BANDWIDTH", target.bandwidth_mbps <= 0),
         ("VALIDATOR_MISSING", not validator),
@@ -131,8 +131,11 @@ def capacity_shortfall_note(target: Target, size: int, reserved: int) -> str | N
             f"{target.id}: repository needs {(size + reserved) / GB:.3f} GB, "
             f"{target.available_bytes / GB:.3f} GB free"
         )
-    if target.host_available_bytes is not None and size > target.host_available_bytes:
-        return f"{target.id}: host needs {size / GB:.3f} GB, {target.host_available_bytes / GB:.3f} GB free"
+    if target.host_available_bytes is not None and size + reserved > target.host_available_bytes:
+        return (
+            f"{target.id}: host needs {(size + reserved) / GB:.3f} GB, "
+            f"{target.host_available_bytes / GB:.3f} GB free"
+        )
     return None
 
 
