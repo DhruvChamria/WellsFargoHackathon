@@ -97,6 +97,12 @@ class Target:
     network_available: bool = True
     credential_available: bool = True
     host_available_bytes: int | None = None
+    dns_available: bool = True
+    host_reachable: bool = True
+    compute_available: bool = True
+    storage_available: bool = True
+    image_registry_available: bool = True
+    retrieval_seconds: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,6 +121,9 @@ class Scenario:
     require_verified: bool = False
     require_clean: bool = False
     default_target_gb: dict[str, float] = field(default_factory=dict)
+    components_down: dict[str, list[str]] = field(default_factory=dict)
+    services_down: tuple[str, ...] = ()
+    extra_dependencies: dict[str, list[str]] = field(default_factory=dict)
 
 
 class StrictPayload(BaseModel):
@@ -135,12 +144,38 @@ class TargetOverride(StrictPayload):
     slots: int | None = Field(default=None, ge=0, le=32)
     network_available: bool | None = None
     credential_available: bool | None = None
+    dns_available: bool | None = None
+    host_reachable: bool | None = None
+    compute_available: bool | None = None
+    storage_available: bool | None = None
+    image_registry_available: bool | None = None
+    retrieval_seconds: int | None = Field(default=None, ge=0, le=86400)
+
+
+class PlanPolicy(StrictPayload):
+    """Choices the team could not settle from the data. Defaults are the conservative reading."""
+    selection: Literal["security_first", "time_first"] = "security_first"
+    retention_boundary: Literal["expired_at_limit", "usable_at_limit"] = "expired_at_limit"
+    isolated_copy: Literal["origin_vault_required", "flag_means_vault_replica"] = "origin_vault_required"
+    staging_overhead: float = Field(default=0.0, ge=0, le=2)
+    ordering: Literal["criticality", "earliest_deadline"] = "criticality"
+
+
+class IncidentOverride(StrictPayload):
+    """UTC instants such as 2026-11-25T11:56:00Z. Points taken at or after them are rejected."""
+    compromise_time: str | None = Field(default=None, max_length=40)
+    corruption_time: str | None = Field(default=None, max_length=40)
+    deletion_time: str | None = Field(default=None, max_length=40)
 
 
 class Overrides(StrictPayload):
     workloads: dict[Identifier, WorkloadOverride] = Field(default_factory=dict, max_length=32)
     targets: dict[Identifier, TargetOverride] = Field(default_factory=dict, max_length=32)
     points: dict[Identifier, Literal[False]] = Field(default_factory=dict, max_length=100)
+    incident: IncidentOverride | None = None
+    services: dict[Literal["key_service", "third_party"], bool] = Field(default_factory=dict)
+    dependencies: dict[Identifier, list[Identifier]] = Field(default_factory=dict, max_length=32)
+    deadlines: dict[Identifier, PositiveMinutes] = Field(default_factory=dict, max_length=32)
 
 
 class PlanRequest(StrictPayload):
@@ -149,6 +184,7 @@ class PlanRequest(StrictPayload):
     workload_ids: list[Identifier] | None = Field(default=None, min_length=1, max_length=32)
     overrides: Overrides = Field(default_factory=Overrides)
     chain_assumption: Literal["assumed_complete", "strict"] = "assumed_complete"
+    policy: PlanPolicy = Field(default_factory=PlanPolicy)
 
     @field_validator("workload_ids")
     @classmethod
@@ -156,6 +192,10 @@ class PlanRequest(StrictPayload):
         if value and len(value) != len(set(value)):
             raise ValueError("workload IDs must be unique")
         return value
+
+
+class DrillRequest(StrictPayload):
+    variant: Literal["baseline", "failure"] = "baseline"
 
 
 class ExerciseRequest(StrictPayload):
@@ -185,6 +225,7 @@ class PointDecision(BaseModel):
     stored_bytes: int
     reasons: list[str]
     targets: list[TargetDecision]
+    state: str = ""
 
 
 class DatasetInfo(BaseModel):
@@ -248,6 +289,7 @@ class WorkloadResult(BaseModel):
     failed_jobs: list[dict] = Field(default_factory=list)
     impact: WorkloadImpact | None = None
     host_shortfalls: list[HostShortfall] = Field(default_factory=list)
+    insights: dict = Field(default_factory=dict)
 
 
 class RunResponse(BaseModel):
@@ -267,6 +309,7 @@ class RunResponse(BaseModel):
     coverage: dict
     actions: list[str]
     dataset: DatasetInfo | None = None
+    analysis: dict | None = None
 
 
 class ExerciseResponse(BaseModel):

@@ -243,7 +243,8 @@ def parse_scenario(row, workloads, targets, fixture=False):
     return Scenario(
         row["scenario_id"], row["scenario_name"], row["description"], row["scenario_type"], incident,
         affected, compromise, kind, members("unavailable_regions"), members("unavailable_targets", targets),
-        *flags, default_capacity,
+        *flags, default_capacity, row.get("components_down", {}), tuple(row.get("services_down", ())),
+        row.get("extra_dependencies", {}),
     )
 
 
@@ -327,7 +328,13 @@ def load_catalog(archive_path: Path | bytes = ARCHIVE, overlay_path: Path = OVER
     }
     extend_fixtures(overlay, workloads, policies, jobs, points, targets, dependencies)
     for row in overlay["scenarios"]:
-        item = parse_scenario(row, workloads, targets, fixture=True)
+        if row.get("organizer_workloads"):
+            # These scenarios name organizer IDs. A generated dataset without them simply does not offer them.
+            extra = row.get("extra_dependencies", {})
+            named = set(row["affected_workloads"]).union(extra, *extra.values())
+            if named - workloads.keys():
+                continue
+        item = parse_scenario(row, workloads, targets, fixture=not row.get("organizer_workloads", False))
         scenarios[item.id] = item
     points_by_workload, failed_by_workload = defaultdict(list), defaultdict(list)
     for item in sorted(points.values(), key=lambda point: (-point.created.timestamp(), point.id)):
