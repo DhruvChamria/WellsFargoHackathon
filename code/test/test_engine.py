@@ -185,7 +185,7 @@ def test_mandatory_scenario_component_unavailable_blocks_and_names_it(catalog):
 def test_host_capacity_check_accounts_for_already_reserved_bytes(catalog):
     """A second workload sharing the same destination host must not be allowed to silently
     oversubscribe it: HOST_CAPACITY_SHORT must account for bytes a prior workload in the same run
-    already reserved, not just its own size (gemini, issue #1 BUILD REVIEW 7)."""
+    has already reserved."""
     tight_host = {"targets": {"FX-VAULT": {"host_available_gb": 0.004196}}}  # fits FX-LINUX alone, not both
     computed = plan(catalog, "FX-KUBE-LOSS", overrides=tight_host)
     by_id = {item["workload_id"]: item for item in computed.public["workloads"]}
@@ -288,7 +288,7 @@ def test_met_headline_states_the_chain_assumption_everywhere(catalog):
 
 
 def test_scn005_point_withdrawal_shows_the_cost_of_a_safer_choice(catalog):
-    """Real archive demo mechanic (codex-dhruv, issue #1): withdrawing the incident-instant point
+    """Withdrawing the incident-instant point
     on WL001/SCN005 forces the next verified/clean point, and RPO loss jumps by exactly the age
     difference -- the visible cost of choosing a safer copy, with no new overlay fields needed."""
     baseline = plan(catalog, "SCN005", workload_ids=["WL001"]).public["workloads"][0]

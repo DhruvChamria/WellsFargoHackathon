@@ -62,6 +62,30 @@ def portfolio(catalog: Catalog, rehearsals: dict[str, str], now: datetime | None
     rows.sort(key=lambda row: (row["fixture"], row["workload_id"]))
     estate = [row for row in rows if not row["fixture"]]
     critical = [row for row in estate if row["criticality"] == 1]
+    by_tier = {}
+    for tier in sorted({row["criticality"] for row in estate}):
+        group = [row for row in estate if row["criticality"] == tier]
+        by_tier[f"tier_{tier}"] = {
+            "workloads": len(group),
+            "within_rpo_pct": share(
+                lambda r: r["newest_trusted_age_min"] is not None and r["newest_trusted_age_min"] <= r["rpo_min"],
+                group,
+            ),
+            "isolated_immutable_pct": share(lambda r: r["has_isolated_immutable_copy"], group),
+            "chain_evidenced_pct": share(lambda r: r["chain_evidenced"], group),
+            "demonstrated": sum(r["confidence"] == "DEMONSTRATED" for r in group),
+            "stale": sum(r["confidence"] == "STALE" for r in group),
+            "not_demonstrated": sum(r["confidence"] == "NOT_DEMONSTRATED" for r in group),
+            "rehearsed_pct": share(lambda r: r["confidence"] == "DEMONSTRATED", group),
+            "readiness_pct": share(
+                lambda r: (
+                    r["newest_trusted_age_min"] is not None
+                    and r["newest_trusted_age_min"] <= r["rpo_min"]
+                    and r["confidence"] == "DEMONSTRATED"
+                ),
+                group,
+            ),
+        }
     return {
         "as_of": utc(as_of),
         "summary": {
@@ -73,6 +97,7 @@ def portfolio(catalog: Catalog, rehearsals: dict[str, str], now: datetime | None
             "fixtures_with_current_rehearsal": sum(r["confidence"] == "DEMONSTRATED" for r in rows if r["fixture"]),
             "behind_schedule": sum(r["drift"].get("state") == "DRIFT" for r in estate),
         },
+        "by_tier": by_tier,
         "workloads": rows,
         "note": "Catalog evidence only. These indicators do not establish recoverability or compliance.",
     }

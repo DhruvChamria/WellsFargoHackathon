@@ -14,7 +14,7 @@ A successful backup job proves that a copy was written. Recovery readiness needs
 | Route feasibility | Is there an allowed destination with room, reachable, in a workable order? | Target gate, dependency graph, scheduler |
 | Validation | Does recovered data pass its checks? | Controlled rehearsals on synthetic fixtures |
 
-Every decision is made by deterministic Python. No AI model is called anywhere in the decision path.
+Every decision is made by deterministic Python.
 
 ## 2. System architecture
 

@@ -51,6 +51,18 @@ CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit
 BEGIN SELECT RAISE(ABORT, 'the audit chain is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit
 BEGIN SELECT RAISE(ABORT, 'the audit chain is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS runs_json_valid_insert BEFORE INSERT ON runs
+WHEN NOT json_valid(NEW.request_json) OR NOT json_valid(NEW.result_json) OR NOT json_valid(NEW.decisions_json)
+BEGIN SELECT RAISE(ABORT, 'runs JSON payload must be valid JSON'); END;
+CREATE TRIGGER IF NOT EXISTS runs_json_valid_update BEFORE UPDATE ON runs
+WHEN NOT json_valid(NEW.request_json) OR NOT json_valid(NEW.result_json) OR NOT json_valid(NEW.decisions_json)
+BEGIN SELECT RAISE(ABORT, 'runs JSON payload must be valid JSON'); END;
+CREATE TRIGGER IF NOT EXISTS exercises_json_valid_insert BEFORE INSERT ON exercises
+WHEN NEW.evidence_json IS NOT NULL AND NOT json_valid(NEW.evidence_json)
+BEGIN SELECT RAISE(ABORT, 'exercise evidence must be valid JSON'); END;
+CREATE TRIGGER IF NOT EXISTS exercises_json_valid_update BEFORE UPDATE ON exercises
+WHEN NEW.evidence_json IS NOT NULL AND NOT json_valid(NEW.evidence_json)
+BEGIN SELECT RAISE(ABORT, 'exercise evidence must be valid JSON'); END;
 CREATE INDEX IF NOT EXISTS idx_runs_catalog_created ON runs(catalog_version, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_exercises_run_started ON exercises(run_id, started_at, id);
 CREATE INDEX IF NOT EXISTS idx_exercises_status_workload ON exercises(status, workload_id, finished_at);
@@ -102,7 +114,9 @@ class Store:
         self._lock = Lock()
 
     def _open_connection(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.path, timeout=10, isolation_level=None)
+        # Connections stay strictly thread-local during active queries; check_same_thread=False allows
+        # deterministic cleanup of all worker connections from the main thread on Store.close().
+        connection = sqlite3.connect(self.path, timeout=10, isolation_level=None, check_same_thread=False)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys=ON")
         connection.execute("PRAGMA busy_timeout=10000")
@@ -206,7 +220,7 @@ class Store:
                 (run["id"], run["catalog_version"], req_json, run_json, dec_json, run["created_at"]),
             )
             self.remember(connection, "run", key, digest, run["id"])
-            append_audit(connection, "run", run["id"], run_json)
+            append_audit(connection, "run", run["id"], run_json + "\0" + dec_json)
         return run["id"], True
 
     def run(self, run_id):
@@ -247,12 +261,14 @@ class Store:
                 append_audit(connection, "exercise", exercise_id, ev_json)
 
     def verify_audit(self) -> dict:
-        """Recompute the chain in a single LEFT JOIN query and compare each entry with its stored record."""
+        """Recompute the chain in a single LEFT JOIN query and compare each entry against both result and
+        decision/evidence payloads (backward compatible with legacy v1/v2 result-only run digests)."""
         connection = self.connect()
         previous, problems, count = "0" * 64, [], 0
         query = """
             SELECT a.seq, a.kind, a.ref, a.digest, a.previous, a.hash,
-                   CASE WHEN a.kind='run' THEN r.result_json ELSE e.evidence_json END AS content
+                   r.result_json AS run_result, r.decisions_json AS run_decisions,
+                   e.evidence_json AS exercise_evidence
             FROM audit a
             LEFT JOIN runs r ON a.kind='run' AND a.ref=r.id
             LEFT JOIN exercises e ON a.kind='exercise' AND a.ref=e.id
@@ -263,9 +279,17 @@ class Store:
             if row["previous"] != previous or row["hash"] != chain_hash(
                     row["previous"], row["kind"], row["ref"], row["digest"]):
                 problems.append({"seq": row["seq"], "problem": "chain broken"})
-            content = row["content"]
-            if content is None or sha256(content.encode("utf-8")).hexdigest() != row["digest"]:
-                problems.append({"seq": row["seq"], "problem": "record changed or missing"})
+            if row["kind"] == "run":
+                if row["run_result"] is None or row["run_decisions"] is None:
+                    problems.append({"seq": row["seq"], "problem": "record changed or missing"})
+                else:
+                    combined = sha256((row["run_result"] + "\0" + row["run_decisions"]).encode("utf-8")).hexdigest()
+                    if combined != row["digest"]:
+                        problems.append({"seq": row["seq"], "problem": "record changed or missing"})
+            else:
+                content = row["exercise_evidence"]
+                if content is None or sha256(content.encode("utf-8")).hexdigest() != row["digest"]:
+                    problems.append({"seq": row["seq"], "problem": "record changed or missing"})
             previous = row["hash"]
         return {"entries": count, "intact": not problems, "problems": problems[:20], "head": previous}
 

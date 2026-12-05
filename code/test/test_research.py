@@ -730,3 +730,185 @@ def test_extra_rpo_cost_s_quantifies_skipping_unsafe_newest_point(catalog):
         assert base["note"] and "RPO cost" in base["note"]
     html = report_html(computed.public, computed.decisions, [])
     assert "Safety-over-recency RPO cost:" in html
+
+
+def test_codex_repro_1_fair_share_respects_two_slot_limit_for_three_jobs():
+    from recoverready.models import Target
+    from recoverready.schedule import Calendar, peak_concurrency
+
+    src = Target("SRC-A", "Src A", "Disk", "India", 10**15, 0, 10**15, 10_000.0, 4, False, True, True)
+    tgt = Target("TGT-2", "Tgt 2", "DR Storage", "India", 10**15, 0, 10**15, 800.0, 2, False, True, True)
+    targets = {"SRC-A": src, "TGT-2": tgt}
+
+    cal = Calendar(bandwidth_sharing="fair_share")
+    for _ in range(3):
+        cal.reserve(cal.propose(src, tgt, 0, 100 * 10**9, 100 * 10**9))
+    updated = cal.recompute_fair_share(targets)
+    intervals = [(r.start, r.end) for r in updated]
+    assert intervals == [(0, 3020), (0, 3020), (3020, 5040)]
+    assert peak_concurrency(intervals) == 2
+
+
+def test_codex_repro_2_minimal_recourse_exact_rerun_reaches_met_and_nominal(catalog):
+    slow = item(
+        run(catalog, "SCN002", ["WL009"], overrides={"targets": {"TGT003": {"bandwidth_mbps": 100}}}),
+        "WL009",
+    )
+    assert slow["rto_status"] == "FAILED"
+    rec = slow["insights"]["minimal_recourse"]
+    assert rec["solvable_by_bandwidth_alone"] is True
+    bw_nom = rec["min_bandwidth_mbps_for_nominal_rto"]
+    bw_met = rec["min_bandwidth_mbps_for_rto"]
+    assert bw_nom is not None and bw_met is not None and bw_met > bw_nom
+
+    at_nominal = item(
+        run(catalog, "SCN002", ["WL009"], overrides={"targets": {"TGT003": {"bandwidth_mbps": bw_nom}}}),
+        "WL009",
+    )
+    assert at_nominal["completion_s"] <= at_nominal["rto_goal_s"]
+    assert at_nominal["rto_status"] in ("AT_RISK", "MET")
+
+    at_met = item(
+        run(catalog, "SCN002", ["WL009"], overrides={"targets": {"TGT003": {"bandwidth_mbps": bw_met}}}),
+        "WL009",
+    )
+    assert at_met["rto_status"] == "MET"
+
+
+def test_codex_repro_3_v2_upgrade_json_triggers_decision_audit_and_cross_thread_close(catalog, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    # Build a legacy v2 table WITHOUT CHECK(json_valid(...)) constraints, then migrate via Store.initialize().
+    db_path = tmp_path / "legacy-v2.sqlite3"
+    with sqlite3.connect(db_path) as conn:
+        conn.executescript("""
+            CREATE TABLE catalogs(version TEXT PRIMARY KEY, digest TEXT NOT NULL);
+            CREATE TABLE runs(id TEXT PRIMARY KEY, catalog_version TEXT NOT NULL, request_json TEXT NOT NULL,
+                              result_json TEXT NOT NULL, decisions_json TEXT NOT NULL, created_at TEXT NOT NULL);
+            CREATE TABLE exercises(id TEXT PRIMARY KEY, run_id TEXT NOT NULL, workload_id TEXT NOT NULL,
+                                   status TEXT NOT NULL, started_at TEXT NOT NULL, finished_at TEXT, evidence_json TEXT);
+            CREATE TABLE request_keys(kind TEXT NOT NULL, key TEXT NOT NULL, digest TEXT NOT NULL,
+                                      resource_id TEXT NOT NULL, PRIMARY KEY(kind,key));
+            CREATE TABLE backup_records(fixture TEXT NOT NULL, version INTEGER NOT NULL, snapshot_id TEXT NOT NULL,
+                                        policy TEXT NOT NULL, logical_time TEXT NOT NULL, manifest_digest TEXT NOT NULL,
+                                        PRIMARY KEY(fixture,version,snapshot_id));
+            CREATE TABLE scheduled_backups(policy_id TEXT NOT NULL, window INTEGER NOT NULL,
+                                           retain_until INTEGER NOT NULL, proof_json TEXT NOT NULL,
+                                           PRIMARY KEY(policy_id,window));
+            CREATE TABLE audit(seq INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, ref TEXT NOT NULL,
+                               digest TEXT NOT NULL, previous TEXT NOT NULL, hash TEXT NOT NULL);
+            PRAGMA user_version=2;
+        """)
+
+    store = Store(db_path)
+    store.initialize(catalog.version)
+    plan = build_plan(catalog, PlanRequest(scenario_id="SCN002", workload_ids=["WL009"]), "mig-run")
+    store.add_run(plan, {}, None, "d-mig")
+    assert store.verify_audit()["intact"]
+
+    # Upgraded v2 DB now rejects invalid JSON via BEFORE INSERT trigger.
+    with sqlite3.connect(db_path) as conn:
+        with pytest.raises(sqlite3.IntegrityError, match="valid JSON"):
+            conn.execute(
+                "INSERT INTO runs VALUES ('bad', ?, 'not-json', '{}', '{}', '2026-12-06T00:00:00Z')",
+                (catalog.version,),
+            )
+
+    # Tampering ONLY with decisions_json (leaving result_json untouched) is now caught by verify_audit().
+    with sqlite3.connect(db_path) as conn:
+        conn.execute("UPDATE runs SET decisions_json='{}' WHERE id='mig-run'")
+    assert not store.verify_audit()["intact"]
+
+    # Connections opened on worker threads are actually closed by Store.close() on the main thread.
+    def grab_worker_conn(_):
+        conn = store.connect()
+        conn.execute("SELECT 1").fetchone()
+        return conn
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        worker_conns = list(pool.map(grab_worker_conn, range(3)))
+    store.close()
+    for conn in worker_conns:
+        with pytest.raises(sqlite3.ProgrammingError):
+            conn.execute("SELECT 1")
+
+
+def test_codex_repro_4_iterative_cycle_paths_handles_1500_node_chain():
+    from recoverready.schedule import cycle_paths
+
+    chain = {f"N{i:04d}": (f"N{i+1:04d}",) for i in range(1500)}
+    chain["N1500"] = ()
+    assert cycle_paths(chain) == {}
+
+    # Add a 3-node cycle at the tail of the 1,500-node graph.
+    chain["N1500"] = ("N1498",)
+    found = cycle_paths(chain)
+    assert set(found) == {"N1498", "N1499", "N1500"}
+    assert found["N1498"] == ("N1498", "N1499", "N1500", "N1498")
+
+
+def test_codex_repro_5_single_flight_coalesces_simultaneous_misses():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from time import sleep
+
+    from recoverready.cache import LRUCache
+
+    cache = LRUCache(maxsize=16)
+    calls = 0
+    barrier = Barrier(8)
+
+    def slow_factory():
+        nonlocal calls
+        calls += 1
+        sleep(0.05)
+        return {"value": 42}
+
+    def worker(_):
+        barrier.wait()
+        return cache.get_or_compute(("v1", "same-key"), slow_factory)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(worker, range(8)))
+    assert calls == 1
+    assert all(r == {"value": 42} for r in results)
+    assert cache.stats()["coalesced"] == 7
+
+
+def test_codex_repro_6_cpm_scope_and_resilience_basis_labels(catalog):
+    pub = run(catalog, "RR-CONCURRENT")
+    assert "resilience_loss_s" in pub["analysis"]["resilience_curve"]["basis"]
+    scheduled = [w for w in pub["workloads"] if w["completion_s"] is not None]
+    assert all(w["insights"]["cpm_slack"]["scope"] == "dependency_graph_only" for w in scheduled)
+
+
+def test_readiness_by_tier_rollup_and_duplicate_idempotency_keys(catalog, tmp_path):
+    import zipfile
+
+    from recoverready.catalog import load_catalog
+    from recoverready.datagen.generate import build_dataset
+    from recoverready.datagen.write import write_zip
+    from recoverready.readiness import portfolio
+
+    # Portfolio readiness includes explicit by_tier rollup with staleness counts.
+    res = portfolio(catalog, {"WL001": "2026-12-05T00:00:00Z", "WL002": "2026-09-01T00:00:00Z"})
+    assert set(res["by_tier"]) == {"tier_1", "tier_2", "tier_3"}
+    t1 = res["by_tier"]["tier_1"]
+    assert t1["workloads"] > 0 and t1["demonstrated"] >= 1 and t1["stale"] >= 1
+    assert 0 <= t1["readiness_pct"] <= 100
+
+    # transactions.csv duplicate idempotency_key count is surfaced in catalog extensions and insights.
+    base_zip = tmp_path / "base.zip"
+    dup_zip = tmp_path / "dup.zip"
+    write_zip(build_dataset(7, "demo"), base_zip)
+    with zipfile.ZipFile(base_zip, "r") as zin, zipfile.ZipFile(dup_zip, "w") as zout:
+        for name in zin.namelist():
+            data = zin.read(name)
+            if name == "data/extensions/transactions.csv":
+                lines = data.decode("utf-8").splitlines()
+                # Append a duplicate idempotency_key row on the first workload's transaction.
+                lines.append(lines[1])
+                data = ("\n".join(lines) + "\n").encode("utf-8")
+            zout.writestr(name, data)
+    cat = load_catalog(dup_zip)
+    assert any(tx["duplicate_idempotency_keys"] >= 1 for tx in cat.extensions["transactions"].values())

@@ -142,77 +142,107 @@ class Calendar:
     def recompute_fair_share(
         self, targets: dict[str, Target], deps_by_index: dict[int, list[int]] | None = None,
     ) -> list[Reservation]:
-        """Event-driven processor-sharing redistribution across concurrent transfers on shared endpoints."""
+        """Slot-aware, dependency-preserving event-driven processor-sharing redistribution.
+
+        Processes job completions before same-timestamp admissions and enforces target.slots at every instant.
+        """
         if self.bandwidth_sharing != "fair_share" or not self.reservations:
             return list(self.reservations)
         deps = deps_by_index or {}
         n = len(self.reservations)
         remaining: dict[int, float] = {idx: float(item.transfer_bytes) for idx, item in enumerate(self.reservations)}
+        unadmitted: list[int] = list(range(n))
+        in_retrieval: set[int] = set()
+        in_transfer: set[int] = set()
+        in_post: set[int] = set()
+        completed: set[int] = set()
+        active_slots: dict[str, int] = defaultdict(int)
+
         eff_start: dict[int, int] = {}
         transfer_start_at: dict[int, int] = {}
         transfer_done_at: dict[int, int] = {}
         job_done_at: dict[int, int] = {}
+        now_t = 0.0
 
-        def unlock_ready() -> None:
-            for idx in range(n):
-                if idx in eff_start:
-                    continue
-                if all(d in job_done_at for d in deps.get(idx, ())):
+        while len(completed) < n:
+            progressed = True
+            while progressed:
+                progressed = False
+                # 1. Process completions first so freed slots are available at the same timestamp.
+                for idx in list(in_post):
+                    if job_done_at[idx] <= now_t + 1e-9:
+                        in_post.remove(idx)
+                        completed.add(idx)
+                        active_slots[self.reservations[idx].target_id] -= 1
+                        progressed = True
+
+                # 2. Admit ready jobs in deterministic schedule order while target has a free slot.
+                still_waiting: list[int] = []
+                for idx in unadmitted:
                     item = self.reservations[idx]
-                    dep_release = max((job_done_at[d] for d in deps.get(idx, ())), default=0)
-                    start_t = max(item.start, dep_release)
-                    eff_start[idx] = start_t
-                    transfer_start_at[idx] = start_t + item.retrieval
-                    if remaining[idx] <= 0:
-                        del remaining[idx]
-                        transfer_done_at[idx] = transfer_start_at[idx]
-                        job_done_at[idx] = transfer_done_at[idx] + item.processing + item.validation
+                    if (
+                        all(d in completed for d in deps.get(idx, ()))
+                        and active_slots[item.target_id] < targets[item.target_id].slots
+                    ):
+                        active_slots[item.target_id] += 1
+                        start_t = ceil(now_t - 1e-9)
+                        eff_start[idx] = start_t
+                        transfer_start_at[idx] = start_t + item.retrieval
+                        in_retrieval.add(idx)
+                        progressed = True
+                    else:
+                        still_waiting.append(idx)
+                unadmitted = still_waiting
 
-        unlock_ready()
-        now_t = float(min((transfer_start_at[idx] for idx in remaining if idx in transfer_start_at), default=0))
-        while len(job_done_at) < n:
-            unlock_ready()
-            if len(job_done_at) >= n:
+                # 3. Transition jobs whose retrieval phase has finished into transfer (or post if 0 bytes).
+                for idx in list(in_retrieval):
+                    if transfer_start_at[idx] <= now_t + 1e-9:
+                        in_retrieval.remove(idx)
+                        if remaining[idx] <= 0.0:
+                            item = self.reservations[idx]
+                            transfer_done_at[idx] = transfer_start_at[idx]
+                            job_done_at[idx] = transfer_done_at[idx] + item.processing + item.validation
+                            in_post.add(idx)
+                        else:
+                            in_transfer.add(idx)
+                        progressed = True
+
+            if len(completed) >= n:
                 break
-            active = [idx for idx in remaining if idx in transfer_start_at and transfer_start_at[idx] <= now_t + 1e-9]
-            if not active:
-                future_starts = [float(transfer_start_at[idx]) for idx in remaining if idx in transfer_start_at]
-                future_completions = [
-                    float(t) for idx, t in job_done_at.items() if t > now_t + 1e-9
-                ]
-                candidates = future_starts + future_completions
-                if not candidates:
-                    break
-                now_t = min(candidates)
-                continue
-            endpoint_load: dict[str, int] = defaultdict(int)
-            for idx in active:
-                for ep in self.reservations[idx].lanes:
-                    endpoint_load[ep] += 1
+
+            # 4. Compute active fair-share transfer rates and advance by exact minimum event delta dt.
             rates_bps: dict[int, float] = {}
-            for idx in active:
-                item = self.reservations[idx]
-                src_bw = targets[item.source_id].bandwidth_mbps / endpoint_load[item.source_id]
-                tgt_bw = targets[item.target_id].bandwidth_mbps / endpoint_load[item.target_id]
-                eff_mbps = min(src_bw, tgt_bw) * item.region_factor * TRANSFER_EFFICIENCY * self.locality_factor
-                rates_bps[idx] = eff_mbps * 1_000_000.0 / 8.0
-            next_start = min(
-                (float(transfer_start_at[idx]) for idx in remaining if idx in transfer_start_at and idx not in active),
-                default=float("inf"),
-            )
-            min_dt = min(remaining[idx] / rates_bps[idx] for idx in active)
-            dt = min(min_dt, next_start - now_t)
+            dt_candidates: list[float] = []
+            if in_transfer:
+                endpoint_load: dict[str, int] = defaultdict(int)
+                for idx in in_transfer:
+                    for ep in self.reservations[idx].lanes:
+                        endpoint_load[ep] += 1
+                for idx in in_transfer:
+                    item = self.reservations[idx]
+                    src_bw = targets[item.source_id].bandwidth_mbps / endpoint_load[item.source_id]
+                    tgt_bw = targets[item.target_id].bandwidth_mbps / endpoint_load[item.target_id]
+                    eff_mbps = min(src_bw, tgt_bw) * item.region_factor * TRANSFER_EFFICIENCY * self.locality_factor
+                    rates_bps[idx] = eff_mbps * 1_000_000.0 / 8.0
+                    dt_candidates.append(remaining[idx] / rates_bps[idx])
+            for idx in in_retrieval:
+                dt_candidates.append(max(0.0, float(transfer_start_at[idx]) - now_t))
+            for idx in in_post:
+                dt_candidates.append(max(0.0, float(job_done_at[idx]) - now_t))
+            if not dt_candidates:
+                break
+            dt = max(0.0, min(dt_candidates))
             now_t += dt
-            done_now = []
-            for idx in active:
-                remaining[idx] -= rates_bps[idx] * dt
-                if remaining[idx] <= 1e-6:
-                    done_now.append(idx)
-            for idx in done_now:
-                del remaining[idx]
-                item = self.reservations[idx]
-                transfer_done_at[idx] = ceil(now_t - 1e-9)
-                job_done_at[idx] = transfer_done_at[idx] + item.processing + item.validation
+            for idx in list(in_transfer):
+                tol = max(1e-3, 1e-9 * self.reservations[idx].transfer_bytes)
+                if remaining[idx] <= rates_bps[idx] * dt + tol:
+                    in_transfer.remove(idx)
+                    item = self.reservations[idx]
+                    transfer_done_at[idx] = ceil(now_t - 1e-9)
+                    job_done_at[idx] = transfer_done_at[idx] + item.processing + item.validation
+                    in_post.add(idx)
+                else:
+                    remaining[idx] -= rates_bps[idx] * dt
 
         updated: list[Reservation] = []
         for idx, item in enumerate(self.reservations):
@@ -246,27 +276,79 @@ class Calendar:
 
 
 def cycle_paths(graph: dict[str, tuple[str, ...]]) -> dict[str, tuple[str, ...]]:
-    def path_back_to(start: str):
-        visited = {start}
+    """Iterative Tarjan SCC + iterative witness extraction. Safe on 10,000+ node chains (no RecursionError)."""
+    index_counter = 0
+    indices: dict[str, int] = {}
+    lowlink: dict[str, int] = {}
+    on_stack: set[str] = set()
+    tarjan_stack: list[str] = []
+    cyclic_sccs: list[set[str]] = []
 
-        def visit(path: tuple[str, ...]):
-            for child in sorted(graph[path[-1]]):
+    for root in sorted(graph):
+        if root in indices:
+            continue
+        call_stack: list[tuple[str, list[str], int]] = [(root, sorted(graph[root]), 0)]
+        indices[root] = lowlink[root] = index_counter
+        index_counter += 1
+        tarjan_stack.append(root)
+        on_stack.add(root)
+        while call_stack:
+            node, neighbors, pos = call_stack[-1]
+            if pos < len(neighbors):
+                call_stack[-1] = (node, neighbors, pos + 1)
+                child = neighbors[pos]
+                if child not in graph:
+                    continue
+                if child not in indices:
+                    indices[child] = lowlink[child] = index_counter
+                    index_counter += 1
+                    tarjan_stack.append(child)
+                    on_stack.add(child)
+                    call_stack.append((child, sorted(graph[child]), 0))
+                elif child in on_stack:
+                    lowlink[node] = min(lowlink[node], indices[child])
+            else:
+                call_stack.pop()
+                if call_stack:
+                    parent = call_stack[-1][0]
+                    lowlink[parent] = min(lowlink[parent], lowlink[node])
+                if lowlink[node] == indices[node]:
+                    comp: set[str] = set()
+                    while True:
+                        member = tarjan_stack.pop()
+                        on_stack.remove(member)
+                        comp.add(member)
+                        if member == node:
+                            break
+                    if len(comp) > 1 or node in graph[node]:
+                        cyclic_sccs.append(comp)
+
+    def path_back_to(start: str, scc: set[str]) -> tuple[str, ...] | None:
+        visited = {start}
+        stack: list[tuple[str, list[str], int]] = [(start, [c for c in sorted(graph[start]) if c in scc], 0)]
+        path: list[str] = [start]
+        while stack:
+            node, neighbors, pos = stack[-1]
+            if pos < len(neighbors):
+                stack[-1] = (node, neighbors, pos + 1)
+                child = neighbors[pos]
                 if child == start:
-                    return path
+                    return tuple(path)
                 if child not in visited:
                     visited.add(child)
-                    result = visit((*path, child))
-                    if result is not None:
-                        return result
-            return None
+                    path.append(child)
+                    stack.append((child, [c for c in sorted(graph[child]) if c in scc], 0))
+            else:
+                stack.pop()
+                path.pop()
+        return None
 
-        return visit((start,))
-
-    cycles = {}
-    for node in sorted(graph):
-        members = path_back_to(node)
-        if members is not None:
-            pivot = members.index(min(members))
-            path = members[pivot:] + members[:pivot]
-            cycles[node] = path + (path[0],)
+    cycles: dict[str, tuple[str, ...]] = {}
+    for scc in cyclic_sccs:
+        for node in sorted(scc):
+            members = path_back_to(node, scc)
+            if members is not None:
+                pivot = members.index(min(members))
+                rotated = members[pivot:] + members[:pivot]
+                cycles[node] = rotated + (rotated[0],)
     return cycles

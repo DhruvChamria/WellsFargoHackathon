@@ -457,8 +457,10 @@ function checksPanel(workload) {
     ).join(", "));
   }
   if (info.transaction_watermark) {
-    line("Transaction watermark", info.transaction_watermark.posted + " posted, " +
-      info.transaction_watermark.failed + " failed (latest " + timeStamp(info.transaction_watermark.latest_posted_at) + ")");
+    const tx = info.transaction_watermark;
+    const dup = tx.duplicate_idempotency_keys ? ", " + tx.duplicate_idempotency_keys + " duplicate idempotency key(s)" : "";
+    line("Transaction watermark", tx.posted + " posted, " + tx.failed + " failed" + dup +
+      " (latest " + timeStamp(tx.latest_posted_at) + ")");
   }
   if (info.pert_risk) {
     const pr = info.pert_risk;
@@ -846,6 +848,17 @@ field("portfolio").addEventListener("click", event => useTool(event.target, asyn
     "% · trusted point within RPO " + s.with_trusted_point_within_rpo_pct + "% · evidenced chain " +
     s.with_evidenced_chain_pct + "% · fixtures with a current rehearsal " + s.fixtures_with_current_rehearsal +
     " · behind schedule " + s.behind_schedule));
+  if (result.by_tier && Object.keys(result.by_tier).length) {
+    const [tierTable, tierBody] = table(
+      ["Tier", "Workloads", "Within RPO", "Isolated & immutable", "Demonstrated", "Stale", "Not tested", "Readiness %"],
+      "Readiness % by tier (with last-tested staleness)"
+    );
+    for (const [key, t] of Object.entries(result.by_tier)) {
+      rowFor(tierBody, [key.replace("_", "-").toUpperCase(), t.workloads, t.within_rpo_pct + "%",
+        t.isolated_immutable_pct + "%", t.demonstrated, t.stale, t.not_demonstrated, t.readiness_pct + "%"]);
+    }
+    panel.append(tierTable);
+  }
   const [wrapper, body] = table(["Workload", "Tier", "Newest trusted point", "Age (min)", "RPO (min)", "Rehearsal", "Gaps"],
     result.note);
   for (const row of result.workloads) {

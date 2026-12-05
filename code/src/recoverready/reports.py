@@ -99,7 +99,12 @@ def checks_html(run: dict) -> str:
             notes.append(f"Advisory — degraded components on route: {deg_str}.")
         if info.get("transaction_watermark"):
             tx = info["transaction_watermark"]
-            notes.append(f"Transaction watermark: {tx['posted']} posted, {tx['failed']} failed (latest {tx['latest_posted_at']}).")
+            dup = tx.get("duplicate_idempotency_keys", 0)
+            notes.append(
+                f"Transaction watermark: {tx['posted']} posted, {tx['failed']} failed"
+                + (f", {dup} duplicate idempotency key(s) caught" if dup else "")
+                + f" (latest {tx['latest_posted_at']})."
+            )
         if info.get("pert_risk"):
             pr = info["pert_risk"]
             notes.append(

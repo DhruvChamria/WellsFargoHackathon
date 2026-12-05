@@ -388,8 +388,11 @@ def apply_extensions(
     for wid, rows in txns_by_wl.items():
         posted = [r for r in rows if r.get("status") == "POSTED"]
         failed = [r for r in rows if r.get("status") != "POSTED"]
+        idem_keys = [r.get("idempotency_key", "").strip() for r in rows if r.get("idempotency_key", "").strip()]
+        dup_keys = len(idem_keys) - len(set(idem_keys))
         ext["transactions"][wid] = {
             "total": len(rows), "posted": len(posted), "failed": len(failed),
+            "duplicate_idempotency_keys": dup_keys,
             "latest_posted_at": max((r.get("posted_at", "") for r in posted), default=None),
         }
     return ext

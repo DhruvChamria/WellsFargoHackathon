@@ -369,54 +369,84 @@ def pert_rto_risk(item) -> dict | None:
     }
 
 
+def _min_bw_for_budget(transfer_bytes: int, budget_s: int, locality_factor: float) -> float | None:
+    """Exact ceiling Mbps (0.1 Mbps step) verified directly against schedule.transfer_seconds()."""
+    if budget_s <= 0:
+        return None
+    denom_scale = 1_000_000.0 * TRANSFER_EFFICIENCY * locality_factor
+    raw = (8.0 * transfer_bytes) / (budget_s * denom_scale)
+    bw = max(0.1, ceil(raw * 10.0) / 10.0)
+    while transfer_seconds(transfer_bytes, bw, locality_factor) > budget_s:
+        bw = round(bw + 0.1, 1)
+    return bw
+
+
 def minimal_recourse(item, locality_factor: float = 1.0) -> dict | None:
-    """Closed-form counterfactual recourse (Wachter et al. 2017): exact minimum effective bandwidth needed
-    to meet RTO (or flip AT_RISK -> MET) holding non-transfer phases constant."""
+    """Closed-form counterfactual recourse (Wachter et al. 2017): exact ceiling effective bandwidth needed
+    to meet nominal RTO (AT_RISK) and clean MET (upper sensitivity <= RTO), verified via transfer_seconds()."""
     if item.completion_s is None or item.phases is None or not item.transfer_bytes:
         return None
     non_transfer = item.completion_s - item.phases.transfer
-    target_rto = int(item.rto_goal_s * 0.8) if item.rto_status == "AT_RISK" else item.rto_goal_s
-    budget = target_rto - non_transfer
-    denom_scale = 1_000_000.0 * TRANSFER_EFFICIENCY * locality_factor
-    if budget <= 0:
-        excess = non_transfer - target_rto
+    nominal_budget = item.rto_goal_s - non_transfer
+    met_goal = (4 * item.rto_goal_s) // 5  # exact integer threshold so (5 * end + 3) // 4 <= rto_goal_s
+    met_budget = met_goal - non_transfer
+
+    min_bw_nominal = _min_bw_for_budget(item.transfer_bytes, nominal_budget, locality_factor)
+    min_bw_met = _min_bw_for_budget(item.transfer_bytes, met_budget, locality_factor)
+    current_bw = item.bandwidth_mbps or 0.0
+
+    if min_bw_met is None:
+        excess = non_transfer - met_goal
+        if min_bw_nominal is not None:
+            summary = (
+                f"Increase effective route bandwidth to at least {min_bw_nominal} Mbps to meet nominal RTO "
+                f"(AT_RISK); reaching clean MET (upper <= RTO) requires reducing non-transfer phases "
+                f"({non_transfer} s) by at least {excess} s."
+            )
+        else:
+            summary = (
+                f"No bandwidth increase alone can meet RTO: non-transfer phases ({non_transfer} s) already "
+                f"exceed the {item.rto_goal_s} s RTO by {non_transfer - item.rto_goal_s} s; "
+                "reduce dependency wait or queueing first."
+            )
         return {
             "target_status": "MET",
             "solvable_by_bandwidth_alone": False,
+            "min_bandwidth_mbps_for_nominal_rto": min_bw_nominal,
             "min_bandwidth_mbps_for_rto": None,
             "bandwidth_delta_mbps": None,
-            "excess_non_transfer_s": excess,
-            "summary": (
-                f"No bandwidth increase alone can reach MET: non-transfer phases ({non_transfer} s) already "
-                f"exceed the {target_rto} s target budget by {excess} s; reduce dependency wait or queueing first."
-            ),
+            "excess_non_transfer_s": max(0, excess),
+            "summary": summary,
         }
-    min_bw = (8.0 * item.transfer_bytes) / (budget * denom_scale)
-    min_bw_rounded = round(min_bw, 1)
-    current_bw = item.bandwidth_mbps or 0.0
-    delta = round(min_bw_rounded - current_bw, 1)
+
+    delta_met = round(min_bw_met - current_bw, 1)
     if item.rto_status in ("FAILED", "AT_RISK"):
+        extra_nom = (
+            f" ({min_bw_nominal} Mbps meets nominal RTO as AT_RISK)"
+            if min_bw_nominal is not None and item.rto_status == "FAILED" else ""
+        )
         action = (
-            f"Increase effective route bandwidth by at least +{max(0.1, delta):.1f} Mbps "
-            f"(from {current_bw} to {min_bw_rounded} Mbps) to reach MET."
+            f"Increase effective route bandwidth by at least +{max(0.1, delta_met):.1f} Mbps "
+            f"(from {current_bw} to {min_bw_met} Mbps) to reach MET{extra_nom}."
         )
     else:
         action = (
-            f"RTO met with {round(current_bw - min_bw_rounded, 1)} Mbps bandwidth headroom "
-            f"(minimum required: {min_bw_rounded} Mbps)."
+            f"RTO met with {round(current_bw - min_bw_met, 1)} Mbps clean-MET bandwidth headroom "
+            f"(minimum for MET: {min_bw_met} Mbps; nominal RTO: {min_bw_nominal} Mbps)."
         )
     return {
         "target_status": "MET",
         "solvable_by_bandwidth_alone": True,
-        "min_bandwidth_mbps_for_rto": min_bw_rounded,
-        "bandwidth_delta_mbps": delta,
+        "min_bandwidth_mbps_for_nominal_rto": min_bw_nominal,
+        "min_bandwidth_mbps_for_rto": min_bw_met,
+        "bandwidth_delta_mbps": delta_met,
         "excess_non_transfer_s": 0,
         "summary": action,
     }
 
 
 def cpm_slack(results, graph, reservations) -> dict[str, dict]:
-    """CPM backward-pass float/slack across scheduled workloads in the dependency DAG."""
+    """CPM backward-pass float/slack across scheduled workloads along DAG dependency edges only."""
     if not reservations:
         return {}
     makespan = max(res.end for res in reservations.values())
@@ -442,6 +472,8 @@ def cpm_slack(results, graph, reservations) -> dict[str, dict]:
             "free_float_s": free_float,
             "total_float_s": total_float,
             "on_critical_path": total_float == 0,
+            "scope": "dependency_graph_only",
+            "note": "Dependency-edge float only; excludes shared-slot resource chains.",
         }
     return slack
 
@@ -504,7 +536,9 @@ def resilience_curve(results, tiers: dict[str, int]) -> dict:
         "curve": curve,
         "basis": (
             "Bruneau et al. (2003) cumulative resilience loss integral R_loss = integral_0^T (1 - Q(t)) dt "
-            "using configurable tier weights (Tier-1=3, Tier-2=2, Tier-3=1; model assumption)."
+            "using configurable tier weights (Tier-1=3, Tier-2=2, Tier-3=1; model assumption). "
+            "Use absolute resilience_loss_s (lower is better) when comparing across plans; "
+            "resilience_index is normalized to this run's own horizon_s."
         ),
     }
 

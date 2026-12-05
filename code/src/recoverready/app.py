@@ -325,23 +325,23 @@ def create_app(state_dir: Path | None = None, restic_binary: str | None = None) 
             return read_run(found)[0]
         target_catalog = state.catalogs[payload.dataset_id]
         cache_key = (target_catalog.version, digest)
-        cached = state.plan_cache.get(cache_key)
         run_uuid = str(uuid4())
-        if cached is not None:
-            public_copy, decisions_copy = cached
-            public_copy["id"] = run_uuid
-            public_copy["created_at"] = now()
-            computed = ComputedPlan(public_copy, decisions_copy)
-        else:
-            try:
-                computed = build_plan(target_catalog, payload, run_uuid)
-            except PlanInputError as exc:
-                error(422, "INVALID_PLAN_INPUT", str(exc))
-            computed.public["dataset"] = state.datasets[payload.dataset_id].model_dump()
+
+        def compute_template():
+            built = build_plan(target_catalog, payload, "template")
+            built.public["dataset"] = state.datasets[payload.dataset_id].model_dump()
             if payload.dataset_id != "organizer":
-                for item in computed.public["workloads"]:
+                for item in built.public["workloads"]:
                     item["exercise_eligible"] = False
-            state.plan_cache.put(cache_key, (computed.public, computed.decisions))
+            return built.public, built.decisions
+
+        try:
+            public_copy, decisions_copy = state.plan_cache.get_or_compute(cache_key, compute_template)
+        except PlanInputError as exc:
+            error(422, "INVALID_PLAN_INPUT", str(exc))
+        public_copy["id"] = run_uuid
+        public_copy["created_at"] = now()
+        computed = ComputedPlan(public_copy, decisions_copy)
         run_id, created = state.store.add_run(computed, document, key, digest)
         if not created:
             response.status_code = 200
@@ -378,15 +378,10 @@ def create_app(state_dir: Path | None = None, restic_binary: str | None = None) 
         state = ready()
         target_catalog = state.catalogs[payload.dataset_id]
         cache_key = (target_catalog.version, digest_payload(payload.model_dump(mode="json")))
-        cached = state.compare_cache.get(cache_key)
-        if cached is not None:
-            return cached
         try:
-            result = compare(target_catalog, payload)
+            return state.compare_cache.get_or_compute(cache_key, lambda: compare(target_catalog, payload))
         except PlanInputError as exc:
             error(422, "INVALID_PLAN_INPUT", str(exc))
-        state.compare_cache.put(cache_key, result)
-        return result
 
     @app.get(f"{API}/readiness")
     def readiness():
