@@ -1,5 +1,3 @@
-FROM restic/restic:0.17.3 AS restic
-
 FROM python:3.12-slim-bookworm
 WORKDIR /app
 ENV PYTHONPATH=/app/code/src \
@@ -7,7 +5,13 @@ ENV PYTHONPATH=/app/code/src \
     PYTHONUNBUFFERED=1 \
     RR_STATE_DIR=/var/lib/recoverready \
     RR_REQUIRE_RESTIC=1
-COPY --from=restic /usr/bin/restic /usr/local/bin/restic
+# restic comes from the Debian package repository (apt), never a curl/GitHub binary download.
+# The app and test suite are written to degrade gracefully if this is absent at runtime; this
+# image happens to guarantee it, and RR_REQUIRE_RESTIC=1 turns a missing binary into a build-time
+# test failure here so we would notice if the apt install ever silently stopped working.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends restic \
+    && rm -rf /var/lib/apt/lists/*
 COPY code/requirements.txt code/constraints.txt /app/code/
 RUN restic version \
     && python -m pip install --no-cache-dir -r /app/code/requirements.txt \
