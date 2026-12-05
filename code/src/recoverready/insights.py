@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 from hashlib import sha256
-from math import ceil
+from math import ceil, erfc, sqrt
 import json
 from statistics import median
 
@@ -11,6 +11,8 @@ from .schedule import (
 )
 
 DATABASE_PLATFORMS = ("Oracle", "PostgreSQL", "SQL Server", "SQLite", "MySQL", "MongoDB")
+# Configurable model assumption for Bruneau criticality-weighted resilience curves (not a paper constant).
+TIER_WEIGHTS = {1: 3, 2: 2, 3: 1}
 # Blockers an operator can fix without relaxing a trust or isolation rule.
 FIXABLE = (
     "SOURCE_NETWORK_DOWN", "SOURCE_CREDENTIAL_UNAVAILABLE", "SOURCE_STORAGE_UNAVAILABLE", "KEY_SERVICE_UNAVAILABLE",
@@ -311,6 +313,188 @@ def failure_mode_checklist(results, scenario) -> list[dict]:
     return [{"id": i, "name": n, "coverage": c, "finding": f} for i, n, c, f in rows]
 
 
+def pert_rto_risk(item) -> dict | None:
+    """Analytical PERT 3-point RTO breach probability P(T > RTO) = 0.5 * erfc(Z / sqrt(2)).
+
+    Uses configurable phase uncertainty bands (variable phases [0.85x, 1.35x]; operational phases [0.90x, 1.25x]),
+    explicitly labelled as model assumptions. Deterministic and stdlib-only.
+    """
+    if item.completion_s is None or item.phases is None:
+        return None
+    phases = item.phases.model_dump()
+    variable = ("dependency_wait", "queue", "transfer")
+    mu, var = 0.0, 0.0
+    for name, m in phases.items():
+        if m <= 0:
+            continue
+        low, high = (0.85, 1.35) if name in variable else (0.90, 1.25)
+        o_val, p_val = m * low, m * high
+        mu += (o_val + 4.0 * m + p_val) / 6.0
+        var += ((p_val - o_val) / 6.0) ** 2
+    sigma = sqrt(var)
+    if sigma > 0:
+        z = (item.rto_goal_s - mu) / sigma
+        p_breach = 0.5 * erfc(z / sqrt(2.0))
+    else:
+        z = None
+        p_breach = 1.0 if mu > item.rto_goal_s else 0.0
+    headroom = item.rto_goal_s - item.completion_s
+    margin_pct = round(100.0 * headroom / item.rto_goal_s, 1) if item.rto_goal_s > 0 else None
+    return {
+        "expected_s": round(mu, 1),
+        "stddev_s": round(sigma, 1),
+        "z_score": round(z, 3) if z is not None else None,
+        "rto_breach_probability": round(max(0.0, min(1.0, p_breach)), 4),
+        "rto_headroom_s": headroom,
+        "rpo_headroom_s": None if item.loss_s is None else item.rpo_goal_s - item.loss_s,
+        "rto_margin_pct": margin_pct,
+        "uncertainty_assumption": (
+            "PERT 3-point bands: variable phases (dependency_wait, queue, transfer) [0.85x, 1.35x]; "
+            "operational phases (retrieval, processing, validation) [0.90x, 1.25x] (model assumption)."
+        ),
+    }
+
+
+def minimal_recourse(item, locality_factor: float = 1.0) -> dict | None:
+    """Closed-form counterfactual recourse (Wachter et al. 2017): exact minimum effective bandwidth needed
+    to meet RTO (or flip AT_RISK -> MET) holding non-transfer phases constant."""
+    if item.completion_s is None or item.phases is None or not item.transfer_bytes:
+        return None
+    non_transfer = item.completion_s - item.phases.transfer
+    target_rto = int(item.rto_goal_s * 0.8) if item.rto_status == "AT_RISK" else item.rto_goal_s
+    budget = target_rto - non_transfer
+    denom_scale = 1_000_000.0 * TRANSFER_EFFICIENCY * locality_factor
+    if budget <= 0:
+        excess = non_transfer - target_rto
+        return {
+            "target_status": "MET",
+            "solvable_by_bandwidth_alone": False,
+            "min_bandwidth_mbps_for_rto": None,
+            "bandwidth_delta_mbps": None,
+            "excess_non_transfer_s": excess,
+            "summary": (
+                f"No bandwidth increase alone can reach MET: non-transfer phases ({non_transfer} s) already "
+                f"exceed the {target_rto} s target budget by {excess} s; reduce dependency wait or queueing first."
+            ),
+        }
+    min_bw = (8.0 * item.transfer_bytes) / (budget * denom_scale)
+    min_bw_rounded = round(min_bw, 1)
+    current_bw = item.bandwidth_mbps or 0.0
+    delta = round(min_bw_rounded - current_bw, 1)
+    if item.rto_status in ("FAILED", "AT_RISK"):
+        action = (
+            f"Increase effective route bandwidth by at least +{max(0.1, delta):.1f} Mbps "
+            f"(from {current_bw} to {min_bw_rounded} Mbps) to reach MET."
+        )
+    else:
+        action = (
+            f"RTO met with {round(current_bw - min_bw_rounded, 1)} Mbps bandwidth headroom "
+            f"(minimum required: {min_bw_rounded} Mbps)."
+        )
+    return {
+        "target_status": "MET",
+        "solvable_by_bandwidth_alone": True,
+        "min_bandwidth_mbps_for_rto": min_bw_rounded,
+        "bandwidth_delta_mbps": delta,
+        "excess_non_transfer_s": 0,
+        "summary": action,
+    }
+
+
+def cpm_slack(results, graph, reservations) -> dict[str, dict]:
+    """CPM backward-pass float/slack across scheduled workloads in the dependency DAG."""
+    if not reservations:
+        return {}
+    makespan = max(res.end for res in reservations.values())
+    children: dict[str, list[str]] = {key: [] for key in reservations}
+    for key, deps in graph.items():
+        if key not in reservations:
+            continue
+        for dep in deps:
+            if dep in reservations:
+                children[dep].append(key)
+    order = sorted(reservations.keys(), key=lambda k: (-results[k].wave, -reservations[k].end, k))
+    slack: dict[str, dict] = {}
+    for key in order:
+        res = reservations[key]
+        kids = children[key]
+        if not kids:
+            free_float = max(0, makespan - res.end)
+            total_float = free_float
+        else:
+            free_float = max(0, min(reservations[c].start - res.end for c in kids))
+            total_float = max(0, min((reservations[c].start - res.end) + slack[c]["total_float_s"] for c in kids))
+        slack[key] = {
+            "free_float_s": free_float,
+            "total_float_s": total_float,
+            "on_critical_path": total_float == 0,
+        }
+    return slack
+
+
+def resilience_curve(results, tiers: dict[str, int]) -> dict:
+    """Bruneau et al. (2003) resilience trapezoid / cumulative resilience loss integral R_loss = integral(1 - Q(t)) dt.
+
+    Uses criticality-weighted step availability Q(t) in [0, 1] over [0, T_max] with Tier-1=3, Tier-2=2, Tier-3=1
+    (explicitly flagged as a configurable model assumption). Blocked workloads remain unrestored through T_max.
+    """
+    ordered = list(results.values())
+    weights = {r.workload_id: TIER_WEIGHTS.get(tiers.get(r.workload_id, 3), 1) for r in ordered}
+    total_weight = sum(weights.values())
+    scheduled = sorted((r for r in ordered if r.completion_s is not None), key=lambda r: (r.completion_s, r.workload_id))
+    blocked = [r for r in ordered if r.completion_s is None]
+    horizon = max((r.completion_s for r in scheduled), default=0)
+
+    curve = [{"time_s": 0, "availability": 0.0}]
+    recovered_weight = 0
+    time_to_50pct = None
+    if total_weight > 0:
+        grouped: dict[int, int] = {}
+        for r in scheduled:
+            grouped[r.completion_s] = grouped.get(r.completion_s, 0) + weights[r.workload_id]
+        for timestamp in sorted(grouped):
+            recovered_weight += grouped[timestamp]
+            availability = round(recovered_weight / total_weight, 4)
+            if timestamp == 0:
+                curve[0]["availability"] = availability
+            else:
+                curve.append({"time_s": timestamp, "availability": availability})
+            if time_to_50pct is None and recovered_weight / total_weight >= 0.5:
+                time_to_50pct = timestamp
+
+    final_availability = round(recovered_weight / total_weight, 4) if total_weight > 0 else 0.0
+    if total_weight > 0 and horizon > 0:
+        r_loss = (
+            sum(weights[r.workload_id] * r.completion_s for r in scheduled)
+            + sum(weights[r.workload_id] * horizon for r in blocked)
+        ) / total_weight
+        r_index = max(0.0, min(1.0, 1.0 - (r_loss / horizon)))
+    else:
+        r_loss = 0.0
+        r_index = final_availability
+
+    tier1 = [r for r in ordered if tiers.get(r.workload_id) == 1]
+    tier1_complete = (
+        max(r.completion_s for r in tier1)
+        if tier1 and all(r.completion_s is not None for r in tier1)
+        else None
+    )
+    return {
+        "resilience_loss_s": round(r_loss, 1),
+        "resilience_index": round(r_index, 4),
+        "final_availability": final_availability,
+        "horizon_s": horizon,
+        "time_to_50pct_s": time_to_50pct,
+        "time_to_tier1_complete_s": tier1_complete,
+        "tier_weights_assumption": {"tier_1": TIER_WEIGHTS[1], "tier_2": TIER_WEIGHTS[2], "tier_3": TIER_WEIGHTS[3]},
+        "curve": curve,
+        "basis": (
+            "Bruneau et al. (2003) cumulative resilience loss integral R_loss = integral_0^T (1 - Q(t)) dt "
+            "using configurable tier weights (Tier-1=3, Tier-2=2, Tier-3=1; model assumption)."
+        ),
+    }
+
+
 def run_analysis(results, graph, reservations, effective_inputs, model_version, scenario, tiers) -> dict:
     ordered = list(results.values())
     scheduled = [r for r in ordered if r.completion_s is not None]
@@ -335,6 +519,8 @@ def run_analysis(results, graph, reservations, effective_inputs, model_version, 
         waves.setdefault(results[key].wave, []).append(key)
     cycle_members = sorted(r.workload_id for r in ordered if "DEPENDENCY_CYCLE" in r.reasons)
     timely = sum(r.status == "MET" for r in scheduled)
+    slack = cpm_slack(results, graph, reservations)
+    critical_nodes = sorted(key for key, info in slack.items() if info["on_critical_path"])
     return {
         "recovery_waves": [sorted(waves[number]) for number in sorted(waves)],
         "cycle_detected": bool(cycle_members), "cycle_members": cycle_members,
@@ -362,8 +548,10 @@ def run_analysis(results, graph, reservations, effective_inputs, model_version, 
         "timing": {
             "sequential_s": sum(item.end - item.start for item in reservations.values()),
             "critical_path_s": max((path(key) for key in reservations), default=0),
+            "critical_path_workloads": critical_nodes,
             "note": "Sequential adds every job; critical path ignores queueing for shared resources.",
         },
+        "resilience_curve": resilience_curve(results, tiers),
         "baseline_newest_first": {
             "compared": len(baseline),
             "newest_point_fails_trust_checks": sum(not item["passes_trust_checks"] for item in baseline),

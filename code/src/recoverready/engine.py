@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from math import ceil
 
 from .catalog import GB, Catalog, instant, number, utc
-from .insights import run_analysis, workload_insights
+from .insights import cpm_slack, minimal_recourse, pert_rto_risk, run_analysis, workload_insights
 from .models import (
     HostShortfall, PhaseTimes, PlanRequest, Point, PointDecision, Scenario, Target, TargetDecision,
     WorkloadImpact, WorkloadResult,
@@ -646,7 +646,16 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
         results[key].concurrent_jobs = calendar.concurrency(choice)
     add_workload_impacts(catalog, scenario, graph, results)
     run_dependents = reverse_dependencies(graph)
+    slack_map = cpm_slack(results, graph, reservations)
     for key, item in results.items():
+        if key in slack_map:
+            item.insights["cpm_slack"] = slack_map[key]
+        risk = pert_rto_risk(item)
+        if risk is not None:
+            item.insights["pert_risk"] = risk
+        recourse = minimal_recourse(item, policy.restore_locality_factor)
+        if recourse is not None:
+            item.insights["minimal_recourse"] = recourse
         if key in run_dependents:
             delays = []
             for dep_id in sorted(run_dependents[key]):

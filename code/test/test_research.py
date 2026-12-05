@@ -457,3 +457,256 @@ def test_dependent_delays_propagate_in_insights_and_report(catalog):
     assert any(d["workload_id"] == "WL001" and d["dependency_wait_s"] >= wl009["completion_s"] for d in delays)
     html = report_html(computed.public, computed.decisions, [])
     assert "Downstream dependent delays:" in html
+
+
+def test_rr_dataset_env_works_end_to_end_through_fastapi_app(tmp_path, monkeypatch):
+    import hashlib
+
+    from fastapi.testclient import TestClient
+
+    from recoverready.app import create_app
+    from recoverready.datagen.generate import build_dataset
+    from recoverready.datagen.write import write_zip
+
+    gen_zip = tmp_path / "custom-small.zip"
+    write_zip(build_dataset(7, "small"), gen_zip)
+    expected_sha = hashlib.sha256(gen_zip.read_bytes()).hexdigest()
+    monkeypatch.setenv("RR_DATASET", str(gen_zip))
+
+    with TestClient(create_app(tmp_path / "state")) as client:
+        health = client.get("/health")
+        assert health.status_code == 200 and health.json()["status"] == "ok"
+
+        cat = client.get("/api/v1/catalog").json()
+        assert cat["dataset"]["archive_sha256"] == expected_sha
+        assert cat["dataset"]["label"] == "Custom RR_DATASET (custom-small.zip)"
+        assert cat["organizer_counts"]["workloads"] == 20
+
+        scn_id = next(s["id"] for s in cat["scenarios"] if not s["id"].startswith(("FX-", "RR-")))
+        created = client.post("/api/v1/runs", json={"scenario_id": scn_id})
+        assert created.status_code == 201
+        run_pub = created.json()
+        assert any("data/extensions/" in w for w in run_pub["warnings"])
+        assert run_pub["analysis"]["resilience_curve"]["horizon_s"] >= 0
+
+        report = client.get(f"/api/v1/runs/{run_pub['id']}/report")
+        assert report.status_code == 200 and "Bruneau resilience integral" in report.text
+
+        comp = client.post("/api/v1/compare", json={"scenario_id": scn_id})
+        assert comp.status_code == 200 and comp.json()["strategies"]
+        assert client.get("/api/v1/readiness").status_code == 200
+
+
+def test_bruneau_resilience_curve_exact_integral_and_blocked_penalty(catalog):
+    from types import SimpleNamespace
+
+    from recoverready.insights import resilience_curve
+
+    # Exact hand-checked arithmetic: Tier-1 (w=3) finishes at 100 s, Tier-3 (w=1) blocked; T_max = 100 s.
+    # R_loss = (3*100 + 1*100) / 4 = 100.0 s, final_availability = 3/4 = 0.75, index = 0.0.
+    mock_blocked = {
+        "W1": SimpleNamespace(workload_id="W1", completion_s=100),
+        "W2": SimpleNamespace(workload_id="W2", completion_s=None),
+    }
+    rc_blocked = resilience_curve(mock_blocked, {"W1": 1, "W2": 3})
+    assert rc_blocked["resilience_loss_s"] == 100.0
+    assert rc_blocked["final_availability"] == 0.75
+    assert rc_blocked["time_to_50pct_s"] == 100
+    assert rc_blocked["time_to_tier1_complete_s"] == 100
+
+    # Tier-1 (w=3) finishes at 100 s, Tier-3 (w=1) finishes at 500 s; T_max = 500 s.
+    # R_loss = (3*100 + 1*500) / 4 = 200.0 s; index = 1 - 200/500 = 0.6.
+    mock_fast_t1 = {
+        "W1": SimpleNamespace(workload_id="W1", completion_s=100),
+        "W2": SimpleNamespace(workload_id="W2", completion_s=500),
+    }
+    rc_fast = resilience_curve(mock_fast_t1, {"W1": 1, "W2": 3})
+    assert rc_fast["resilience_loss_s"] == 200.0
+    assert rc_fast["resilience_index"] == 0.6
+    assert rc_fast["final_availability"] == 1.0
+    assert rc_fast["time_to_50pct_s"] == 100
+    assert rc_fast["time_to_tier1_complete_s"] == 100
+
+    # Live plan check on RR-CONCURRENT.
+    concurrent = run(catalog, "RR-CONCURRENT")
+    rc = concurrent["analysis"]["resilience_curve"]
+    assert 0.0 <= rc["resilience_index"] <= 1.0
+    assert rc["resilience_loss_s"] > 0
+    times = [pt["time_s"] for pt in rc["curve"]]
+    avails = [pt["availability"] for pt in rc["curve"]]
+    assert times == sorted(times) and avails == sorted(avails)
+
+
+def test_counterfactual_bottleneck_attribution_ranks_relief_and_reports_frag_risk(catalog):
+    from recoverready.comparison import compare
+
+    result = compare(catalog, PlanRequest(scenario_id="RR-CONCURRENT"))
+    attr = result["counterfactual_attribution"]
+    factors = [row["factor"] for row in attr]
+    assert set(factors) == {
+        "network_bandwidth", "concurrency_and_queueing", "dependency_serialization", "dedup_fragmentation_risk",
+    }
+    relief = [row for row in attr if row["direction"] == "bottleneck_relief"]
+    assert [row["makespan_saved_s"] for row in relief] == sorted(
+        (row["makespan_saved_s"] for row in relief), reverse=True,
+    )
+    assert any(row["makespan_saved_s"] > 0 for row in relief)
+    frag = next(row for row in attr if row["factor"] == "dedup_fragmentation_risk")
+    assert frag["makespan_saved_s"] < 0
+    assert all("safe_resilience_loss_s" in s for s in result["strategies"])
+
+
+def test_shannon_entropy_screen_passes_clean_fixtures_and_flags_encrypted_payload(tmp_path):
+    import random
+
+    from recoverready.exercises import ENTROPY_THRESHOLD_BITS, entropy_screen, shannon_entropy, validate_payload
+    from recoverready.fixtures import SEED, build_fixtures, prepare_state, read_sealed
+
+    assert shannon_entropy(b"") == 0.0
+    assert shannon_entropy(b"A" * 1024) == 0.0
+    rng = random.Random(12345)
+    assert shannon_entropy(rng.randbytes(4096)) > 7.8
+
+    # All three sealed fixtures pass Shannon entropy screening cleanly (incompressible .bin files skipped).
+    state = prepare_state(tmp_path / "state")
+    build_fixtures(state, "tiny", SEED)
+    for name in ("linux", "database", "kubernetes"):
+        fixture = read_sealed(state, "tiny", SEED, name, 1)
+        screen = entropy_screen(fixture.payload)
+        assert screen["passed"] and screen["max_entropy_bits"] <= ENTROPY_THRESHOLD_BITS
+        checks = validate_payload(name, fixture.payload, fixture.oracle)
+        assert any("Shannon entropy" in c["name"] and c["passed"] for c in checks)
+
+    # Simulated ransomware-encrypted structured file is flagged and fails screening.
+    infected = tmp_path / "infected"
+    infected.mkdir()
+    (infected / "records.csv").write_bytes(rng.randbytes(4096))
+    (infected / "blob.bin").write_bytes(rng.randbytes(4096))
+    flagged = entropy_screen(infected)
+    assert not flagged["passed"]
+    assert flagged["skipped_binary_files"] == 1
+    assert len(flagged["flagged_files"]) == 1 and flagged["flagged_files"][0]["path"] == "records.csv"
+
+
+def test_pert_rto_risk_cpm_slack_and_minimal_recourse(catalog):
+    from recoverready.reports import report_html
+
+    computed = build_plan(catalog, PlanRequest(scenario_id="RR-CONCURRENT"), "explain-plus")
+    pub = computed.public
+    assert pub["analysis"]["timing"]["critical_path_workloads"]
+
+    scheduled = [w for w in pub["workloads"] if w["completion_s"] is not None]
+    assert scheduled
+    # At least one workload sits on the critical path with total_float_s == 0.
+    assert any(w["insights"]["cpm_slack"]["on_critical_path"] and w["insights"]["cpm_slack"]["total_float_s"] == 0 for w in scheduled)
+    for w in scheduled:
+        pr = w["insights"]["pert_risk"]
+        assert 0.0 <= pr["rto_breach_probability"] <= 1.0
+        assert pr["stddev_s"] >= 0.0
+        if w["rto_status"] == "FAILED":
+            assert pr["rto_breach_probability"] > 0.5
+        rec = w["insights"]["minimal_recourse"]
+        assert "summary" in rec
+        if rec["solvable_by_bandwidth_alone"]:
+            assert rec["min_bandwidth_mbps_for_rto"] > 0
+
+    # Verify non-transfer infeasibility recourse when RTO is shorter than non-transfer phases.
+    tight = item(run(catalog, "SCN002", ["WL001", "WL009"], overrides={"workloads": {"WL001": {"rto_minutes": 1}}}), "WL001")
+    rec_tight = tight["insights"]["minimal_recourse"]
+    assert not rec_tight["solvable_by_bandwidth_alone"]
+    assert rec_tight["excess_non_transfer_s"] > 0
+    assert "No bandwidth increase alone" in rec_tight["summary"]
+
+    html = report_html(pub, computed.decisions, [])
+    assert "PERT RTO risk:" in html and "CPM slack:" in html and "Minimal recourse:" in html
+
+
+def test_lru_cache_and_concurrent_api_db_safety(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from fastapi.testclient import TestClient
+
+    from recoverready.app import create_app
+
+    with TestClient(create_app(tmp_path / "state")) as client:
+        # First call misses cache; second identical call hits cache.
+        r1 = client.post("/api/v1/compare", json={"scenario_id": "SCN002", "workload_ids": ["WL009"]})
+        r2 = client.post("/api/v1/compare", json={"scenario_id": "SCN002", "workload_ids": ["WL009"]})
+        assert r1.status_code == 200 and r2.status_code == 200 and r1.json() == r2.json()
+
+        health = client.get("/health").json()
+        assert health["db"]["journal_mode"].lower() == "wal"
+        assert health["db"]["secondary_indexes"] >= 6
+        assert health["cache"]["compare"]["hits"] >= 1
+
+        # 12 concurrent POST /runs requests hitting WAL SQLite + LRU plan cache simultaneously.
+        def submit(idx):
+            resp = client.post(
+                "/api/v1/runs",
+                json={"scenario_id": "SCN002", "workload_ids": ["WL009"]},
+                headers={"Idempotency-Key": f"concurrent-key-{idx}"},
+            )
+            return resp.status_code, resp.json()["id"]
+
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            results = list(pool.map(submit, range(12)))
+        assert all(code == 201 for code, _ in results)
+        assert len({rid for _, rid in results}) == 12
+        # Audit chain intact after 12 concurrent writes (verified via single-query LEFT JOIN).
+        audit = client.get("/api/v1/audit/verify").json()
+        assert audit["intact"] and audit["entries"] == 12
+        # Plan cache served hits for identical concurrent payloads.
+        assert client.get("/health").json()["cache"]["plan"]["hits"] >= 10
+
+
+def test_store_partial_unique_index_and_json_valid_check(catalog, tmp_path):
+    from recoverready.store import ExerciseBusy
+
+    store = Store(tmp_path / "db.sqlite3")
+    store.initialize(catalog.version)
+    plan = build_plan(catalog, PlanRequest(scenario_id="SCN002", workload_ids=["WL009"]), "r1")
+    store.add_run(plan, {}, None, "d1")
+    store.admit("ex1", "r1", "WL009", "2026-12-06T00:00:00Z", None, "e1")
+    with pytest.raises(ExerciseBusy):
+        store.admit("ex2", "r1", "WL009", "2026-12-06T00:00:01Z", None, "e2")
+    with sqlite3.connect(tmp_path / "db.sqlite3") as conn:
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute("INSERT INTO runs VALUES ('bad', ?, 'not-json', '{}', '{}', '2026-12-06T00:00:00Z')", (catalog.version,))
+    store.close()
+
+
+def test_5gb_preset_streaming_entropy_and_200_workload_enterprise_scale(tmp_path):
+    import random
+    from time import monotonic
+
+    from recoverready.catalog import load_catalog
+    from recoverready.datagen.generate import build_dataset
+    from recoverready.datagen.shapes import PROFILES
+    from recoverready.datagen.write import write_zip
+    from recoverready.exercises import shannon_entropy, stream_shannon_entropy
+    from recoverready.fixtures import PRESETS
+
+    assert PRESETS["small_5gb"] == 5 * 10**9
+    assert PRESETS["large_50gb"] == 50 * 10**9
+    assert PROFILES["large"] == 200 and PROFILES["enterprise"] == 500
+
+    # Verify streaming entropy matches in-memory Shannon entropy exactly across multi-chunk payload.
+    blob = tmp_path / "multi-chunk.csv"
+    rng = random.Random(99)
+    data = (b"SYNTHETIC,LEDGER,POSTED,100\n" * 4000) + rng.randbytes(1024)
+    blob.write_bytes(data)
+    assert abs(stream_shannon_entropy(blob, chunk_size=4096) - shannon_entropy(data)) < 1e-12
+
+    # Enterprise scale benchmark: generate 200 workloads (1,600+ recovery points), load, and plan cleanly.
+    t0 = monotonic()
+    ds = build_dataset(101, "large")
+    zip_path = tmp_path / "large-200.zip"
+    write_zip(ds, zip_path)
+    big_cat = load_catalog(zip_path)
+    assert big_cat.organizer_counts["workloads"] == 200
+    assert big_cat.organizer_counts["points"] >= 1000
+    scn = next(s for s in big_cat.scenarios if not s.startswith(("FX-", "RR-")))
+    planned = build_plan(big_cat, PlanRequest(scenario_id=scn), "scale-200").public
+    elapsed = monotonic() - t0
+    assert planned["coverage"]["total"] >= 1
+    assert elapsed < 10.0  # fast end-to-end even at 200 workloads

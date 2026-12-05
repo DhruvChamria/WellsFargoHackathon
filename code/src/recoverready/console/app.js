@@ -310,6 +310,11 @@ function renderEvidence(panel, exercise, evidence) {
     ? (backup.repository_check || "Recorded") + " · Snapshot " + backup.snapshot_id.slice(0, 12) : "Unavailable"), "muted"));
   panel.append(element("p", "Synthetic rehearsal validation · " +
     (evidence.materialization_source || "Materialization evidence unavailable"), "muted"));
+  if (evidence.entropy_screen) {
+    const es = evidence.entropy_screen;
+    panel.append(element("p", "Shannon entropy screen (ShieldFS/UNVEIL) · max " + es.max_entropy_bits +
+      " bits/byte (≤ " + es.threshold_bits + ", " + es.files_checked + " structured files checked)", "muted"));
+  }
   const detail = element("details");
   detail.open = true;
   const checks = evidence.checks || [];
@@ -453,6 +458,20 @@ function checksPanel(workload) {
     line("Transaction watermark", info.transaction_watermark.posted + " posted, " +
       info.transaction_watermark.failed + " failed (latest " + timeStamp(info.transaction_watermark.latest_posted_at) + ")");
   }
+  if (info.pert_risk) {
+    const pr = info.pert_risk;
+    line("PERT RTO breach risk", Math.round(pr.rto_breach_probability * 1000) / 10 + "% · expected " +
+      seconds(Math.round(pr.expected_s)) + " (σ " + seconds(Math.round(pr.stddev_s)) + ") · RTO headroom " +
+      (pr.rto_headroom_s >= 0 ? "+" : "-") + seconds(Math.abs(pr.rto_headroom_s)));
+  }
+  if (info.cpm_slack) {
+    const sl = info.cpm_slack;
+    line("CPM critical-path slack", (sl.on_critical_path ? "On critical path (0 s total float)"
+      : "Total float " + seconds(sl.total_float_s)) + " · free float " + seconds(sl.free_float_s));
+  }
+  if (info.minimal_recourse) {
+    line("Minimal counterfactual recourse", info.minimal_recourse.summary);
+  }
   line("Recovery point time", info.watermark_basis);
   line("Where facts come from", Object.entries(info.sources).map(([key, value]) =>
     key.replaceAll("_", " ") + ": " + value).join("; "));
@@ -493,6 +512,13 @@ function analysisPanel(analysis) {
       " of " + base.compared + " workloads with a point to compare."),
     element("p", "Sequential " + seconds(analysis.timing.sequential_s) + " · critical path " +
       seconds(analysis.timing.critical_path_s) + ". " + analysis.timing.note, "muted"),
+    ...(analysis.resilience_curve ? [element("p",
+      "Bruneau resilience integral · loss " + seconds(Math.round(analysis.resilience_curve.resilience_loss_s)) +
+      " · index " + analysis.resilience_curve.resilience_index.toFixed(3) +
+      " · availability " + Math.round(analysis.resilience_curve.final_availability * 100) + "%" +
+      (analysis.resilience_curve.time_to_tier1_complete_s !== null
+        ? " · Tier-1 complete " + seconds(analysis.resilience_curve.time_to_tier1_complete_s) : "") +
+      " (tier weights 3/2/1 assumption)", "muted")] : []),
     element("p", "No production connection · no actual restore · input digest " +
       analysis.reproducibility.input_digest.slice(0, 16), "muted"));
   const modes = element("details");
@@ -776,14 +802,30 @@ field("compare").addEventListener("click", event => useTool(event.target, async 
   });
   const panel = toolPanel("Strategy comparison · " + state.scenario.name);
   const [strategies, body] = table(["Strategy", "Scheduled", "Unsafe points", "Dependency violations", "Safe RPO met",
-    "Safe RTO met", "Last completion"], "Same inputs, different planning rules");
+    "Safe RTO met", "Last completion", "Safe resilience loss"], "Same inputs, different planning rules");
   for (const row of result.strategies) {
     rowFor(body, [row.description, row.scheduled, row.unsafe_points_used.length, row.dependency_violations,
-      row.safe_rpo_met, row.safe_rto_met, seconds(row.last_completion_s)]);
+      row.safe_rpo_met, row.safe_rto_met, seconds(row.last_completion_s),
+      row.safe_resilience_loss_s == null ? "Unavailable" : seconds(Math.round(row.safe_resilience_loss_s))]);
   }
   const [help, helpBody] = table(["One change", "Workloads within RTO", "Difference", "Last completion"], "What would help");
   for (const row of result.what_would_help) {
     rowFor(helpBody, [row.change, row.rto_met, row.rto_met_delta, seconds(row.last_completion_s)]);
+  }
+  const attrNodes = [];
+  if (result.counterfactual_attribution?.length) {
+    const [attr, attrBody] = table(
+      ["Structural factor", "Counterfactual makespan", "Makespan saved", "Resilience loss saved", "RTO delta"],
+      "Counterfactual bottleneck attribution (NIST SP 800-160 Vol. 2 MOEs)"
+    );
+    for (const row of result.counterfactual_attribution) {
+      const saved = row.makespan_saved_s == null ? "Unavailable"
+        : (row.makespan_saved_s >= 0 ? "+" : "-") + seconds(Math.abs(row.makespan_saved_s));
+      const lossSaved = row.resilience_loss_saved_s == null ? "Unavailable"
+        : (row.resilience_loss_saved_s >= 0 ? "+" : "-") + seconds(Math.abs(Math.round(row.resilience_loss_saved_s)));
+      rowFor(attrBody, [row.label, seconds(row.counterfactual_makespan_s), saved, lossSaved, row.rto_met_delta]);
+    }
+    attrNodes.push(attr);
   }
   const [mission, missionBody] = table(["Minimum viable mission", "Status", "Ready alone", "Ready in the full plan"],
     "Restore the narrowest useful outcome first");
@@ -791,7 +833,7 @@ field("compare").addEventListener("click", event => useTool(event.target, async 
     rowFor(missionBody, [row.mission, row.status.toLowerCase().replaceAll("_", " "), seconds(row.ready_s),
       seconds(row.ready_in_full_plan_s ?? null)]);
   }
-  panel.append(strategies, help, mission, element("p", result.note, "muted"));
+  panel.append(strategies, help, ...attrNodes, mission, element("p", result.note, "muted"));
 }));
 
 field("portfolio").addEventListener("click", event => useTool(event.target, async () => {

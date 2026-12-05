@@ -15,10 +15,11 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .backup import Restic
-from .catalog import ARCHIVE, load_catalog, utc
+from .cache import LRUCache
+from .catalog import ARCHIVE, default_archive, load_catalog, utc
 from .comparison import compare
 from .drills import DRILLS, catalogue, run_drill
-from .engine import PlanInputError, build_plan
+from .engine import ComputedPlan, PlanInputError, build_plan
 from .exercises import rehearse
 from .fixtures import prepare_state, under
 from . import integrations
@@ -138,12 +139,18 @@ def create_app(state_dir: Path | None = None, restic_binary: str | None = None) 
         app.state.ready = False
         try:
             state = prepare_state(state_dir)
-            archive = ARCHIVE.read_bytes()
+            archive_path = default_archive()
+            archive = archive_path.read_bytes()
             catalog = load_catalog(archive)
-            packs = generate_replay_packs(archive)
+            base_archive = ARCHIVE.read_bytes() if archive_path != ARCHIVE else archive
+            packs = generate_replay_packs(base_archive)
             catalogs = {"organizer": catalog, **{pack.info.id: load_catalog(pack.archive) for pack in packs}}
+            primary_label = (
+                "Organizer archive" if archive_path == ARCHIVE
+                else f"Custom RR_DATASET ({archive_path.name})"
+            )
             datasets = {
-                "organizer": DatasetInfo(id="organizer", label="Organizer archive", archive_sha256=digest(archive)),
+                "organizer": DatasetInfo(id="organizer", label=primary_label, archive_sha256=digest(archive)),
                 **{pack.info.id: pack.info for pack in packs},
             }
             store = Store(under(state, state / "recoverready.sqlite3"))
@@ -155,10 +162,17 @@ def create_app(state_dir: Path | None = None, restic_binary: str | None = None) 
             app.state.datasets = datasets
             app.state.store = store
             app.state.restic = Restic(state, restic_binary)
+            app.state.plan_cache = LRUCache(maxsize=256)
+            app.state.compare_cache = LRUCache(maxsize=128)
             app.state.ready = True
         except (OSError, KeyError, ValueError, sqlite3.Error):
             LOG.error("RecoverReady startup failed while opening the local catalog or state.")
-        yield
+        try:
+            yield
+        finally:
+            store_obj = getattr(app.state, "store", None)
+            if store_obj is not None:
+                store_obj.close()
 
     app = FastAPI(
         title="RecoverReady API", version="1.0.0", lifespan=lifespan,
@@ -267,6 +281,11 @@ def create_app(state_dir: Path | None = None, restic_binary: str | None = None) 
         return {
             "status": "ok", "catalog_version": state.catalog.version, "store_ready": True,
             "restic_available": bool(state.restic.binary),
+            "db": state.store.stats(),
+            "cache": {
+                "plan": state.plan_cache.stats(),
+                "compare": state.compare_cache.stats(),
+            },
         }
 
     @app.get(f"{API}/catalog")
@@ -304,14 +323,25 @@ def create_app(state_dir: Path | None = None, restic_binary: str | None = None) 
         if found:
             response.status_code = 200
             return read_run(found)[0]
-        try:
-            computed = build_plan(state.catalogs[payload.dataset_id], payload, str(uuid4()))
-        except PlanInputError as exc:
-            error(422, "INVALID_PLAN_INPUT", str(exc))
-        computed.public["dataset"] = state.datasets[payload.dataset_id].model_dump()
-        if payload.dataset_id != "organizer":
-            for item in computed.public["workloads"]:
-                item["exercise_eligible"] = False
+        target_catalog = state.catalogs[payload.dataset_id]
+        cache_key = (target_catalog.version, digest)
+        cached = state.plan_cache.get(cache_key)
+        run_uuid = str(uuid4())
+        if cached is not None:
+            public_copy, decisions_copy = cached
+            public_copy["id"] = run_uuid
+            public_copy["created_at"] = now()
+            computed = ComputedPlan(public_copy, decisions_copy)
+        else:
+            try:
+                computed = build_plan(target_catalog, payload, run_uuid)
+            except PlanInputError as exc:
+                error(422, "INVALID_PLAN_INPUT", str(exc))
+            computed.public["dataset"] = state.datasets[payload.dataset_id].model_dump()
+            if payload.dataset_id != "organizer":
+                for item in computed.public["workloads"]:
+                    item["exercise_eligible"] = False
+            state.plan_cache.put(cache_key, (computed.public, computed.decisions))
         run_id, created = state.store.add_run(computed, document, key, digest)
         if not created:
             response.status_code = 200
@@ -345,10 +375,18 @@ def create_app(state_dir: Path | None = None, restic_binary: str | None = None) 
 
     @app.post(f"{API}/compare")
     def compare_strategies(payload: PlanRequest):
+        state = ready()
+        target_catalog = state.catalogs[payload.dataset_id]
+        cache_key = (target_catalog.version, digest_payload(payload.model_dump(mode="json")))
+        cached = state.compare_cache.get(cache_key)
+        if cached is not None:
+            return cached
         try:
-            return compare(ready().catalogs[payload.dataset_id], payload)
+            result = compare(target_catalog, payload)
         except PlanInputError as exc:
             error(422, "INVALID_PLAN_INPUT", str(exc))
+        state.compare_cache.put(cache_key, result)
+        return result
 
     @app.get(f"{API}/readiness")
     def readiness():

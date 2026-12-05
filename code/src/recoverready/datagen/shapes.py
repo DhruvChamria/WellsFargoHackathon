@@ -1,7 +1,6 @@
 """Value ranges and ratios copied from the research dump's read of the real archive.
 
-Source: research/UC02_RESEARCH_MERGED.md section 2 and the codex/gemini dumps'
-section 4 analyses of docs/Data and FAQs/data.zip (20 workloads, 19,900 GB total,
+Source: the team recovery research and analysis of docs/Data and FAQs/data.zip (20 workloads, 19,900 GB total,
 median 750 GB, range 150-3,000 GB; 3 policy cadences; job/integrity/scan ratios;
 789/1499 isolated_copy; 1,151/1,499 expired at the incident instant; 12 dependency
 edges with WL009 in-degree 6; 4 targets, 0 of them in Europe though 4 workloads are).
@@ -63,6 +62,8 @@ PROFILES = {
     "demo": 6,
     "small": 20,
     "medium": 50,
+    "large": 200,
+    "enterprise": 500,
 }
 
 

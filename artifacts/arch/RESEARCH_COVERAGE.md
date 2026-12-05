@@ -1,6 +1,6 @@
 # Research coverage
 
-Every idea from the team research (branch `research/uc02-dump-5dec`: merged report, codex, gemini and standards reports, scenario specification, OpenShift/VM handoff, validation follow-up) and the mentor session, with what became of it.
+Tracks ideas from the team research and mentor session, including recovery standards, incident scenarios, the OpenShift and VM handoff, and validation.
 
 Status words:
 
@@ -52,9 +52,16 @@ Status words:
 | Shared links and slots | Built | `policy.bandwidth_sharing`: `exclusive_lane` (default) or event-driven `fair_share` processor-sharing redistribution with DAG precedence (`schedule.Calendar.recompute_fair_share`) |
 | Deduplication / chunk fragmentation restore penalty (Lillibridge FAST '13) | Built | `policy.restore_locality_factor` (default 1.0, sensitivity row in `POST /api/v1/compare`, labelled assumption in `warnings`) |
 | Sequential against critical-path duration | Built | `analysis.timing` |
+| Bruneau Resilience Trapezoid / Cumulative Resilience Loss Integral ($R_{\text{loss}} = \int [1 - Q(t)]\,dt$) | Built | `analysis.resilience_curve` (`resilience_loss_s`, `resilience_index`, `time_to_50pct_s`, `time_to_tier1_complete_s`, `curve[]`), `compare.strategies[].safe_resilience_loss_s` (configurable Tier-1/2/3 weights 3/2/1 labelled as model assumption) |
+| Counterfactual bottleneck attribution (NIST SP 800-160 Vol. 2 MOEs) | Built | `compare.counterfactual_attribution` (exact makespan & resilience-loss seconds saved across 10x bandwidth, 32-slot fair-share concurrency, zero-dependency critical path, plus Lillibridge 2x fragmentation risk) |
+| Analytical PERT 3-point RTO breach probability ($P(T > \text{RTO})$) | Built | `insights.pert_risk` ($\mu, \sigma, Z$, `rto_breach_probability`, `rto_headroom_s`, `rto_margin_pct`; uncertainty bands explicitly labelled as model assumptions) |
+| CPM critical-path backward-pass slack/float | Built | `insights.cpm_slack` (`free_float_s`, `total_float_s`, `on_critical_path`) + `analysis.timing.critical_path_workloads` |
+| Closed-form minimal counterfactual recourse (Wachter et al. 2017) | Built | `insights.minimal_recourse` (`min_bandwidth_mbps_for_rto`, `bandwidth_delta_mbps`, `solvable_by_bandwidth_alone`, exact tipping-point explanation) |
+| WAL-tuned thread-local SQLite + secondary/partial indexes + PostgreSQL enterprise parity DDL | Built | `store.py` (WAL, 32 MiB cache, 128 MiB mmap, `idx_one_running_exercise`, `json_valid`, single-query `LEFT JOIN` `verify_audit`) + `code/sql/postgres_schema.sql` |
+| Thread-safe content-addressed LRU caching & parallel execution | Built | `cache.py` (`LRUCache` wired to `/api/v1/runs` & `/api/v1/compare`, metrics in `/health`), parallel `ThreadPoolExecutor` in `comparison.py` and `fixtures.py` (`small_5gb`, `large_50gb`), $O(1)$-RAM streaming entropy in `exercises.py`, `large` (200) / `enterprise` (500) `datagen` profiles |
 | Recovery waves | Built | `analysis.recovery_waves` |
 | Per-dependent delay propagation (`D4+`) | Built | `insights.dependent_delays` (exact wait & completion propagated to downstream dependents in run) |
-| Same-schema synthetic dataset generator & `data/extensions/*` engine wiring | Built | `recoverready.datagen` (`RR_DATASET` loader + optional `hosts`, `components`, `chains`, `incidents`, `residency`, `deadlines`, `transactions` enforcement in `catalog.py`/`engine.py`/`insights.py`) |
+| Same-schema synthetic dataset generator & `data/extensions/*` engine wiring | Built | `recoverready.datagen` (`RR_DATASET` wired end-to-end in `catalog.py` AND `app.py` FastAPI server + optional `hosts`, `components`, `chains`, `incidents`, `residency`, `deadlines`, `transactions` enforcement in `catalog.py`/`engine.py`/`insights.py`) |
 | Cycle detection with witness, blocked dependents, edge to review | Built | scenario `RR-CYCLE`; no edge is removed |
 | Criticality or earliest-deadline ordering after safety | Built | `policy.ordering` |
 | Settlement deadline separate from RTO | Built | `overrides.deadlines`; `settlement-deadline` exercise |
@@ -86,6 +93,7 @@ Status words:
 | VM loss: boot is not usability | Simulated | `vm-loss` |
 | Ledger gap, index split, stale reference data, certificate expiry | Simulated | exercises of those names |
 | Manifest root over the recovered tree, seed, cleanup result | Built | rehearsal evidence |
+| Three-layer rehearsal validation: SHA-256 + Merkle root, ShieldFS/UNVEIL Shannon entropy screen, semantic SQLite/marker check | Built | `exercises.shannon_entropy`, `exercises.entropy_screen`, `exercises.validate_payload` (`<= 6.5` bits/byte on structured payloads; incompressible `.bin` fixtures explicitly skipped) |
 | Tamper-evident evidence chain | Built | `GET /api/v1/audit/verify`. Not tamper-proof against a database writer |
 | Finished rehearsal needs time and evidence (SQL) | Built | triggers |
 | Ordered runbook, reintegration gates, Kubernetes credential warning | Built | `GET /api/v1/runs/{id}/runbook` |
@@ -101,7 +109,7 @@ Status words:
 | Real `restic restore` | The statement says the prototype must not perform actual restores; the mentor asked for a simulator. The team should confirm this reading |
 | PostgreSQL or SAP HANA restore drills, pgBackRest, Velero, CloudNativePG, Kanister adapters | Need those servers or a cluster; out of reach offline in one container. Their ideas appear as validation profiles and compatibility warnings |
 | Real cluster or VM provisioning, network-path probing | No infrastructure to probe; stated as not assessed |
-| LLM wording, Hugging Face datasets or models | No dataset found covers recovery-point selection; a model must not affect decisions; explanations are built from computed fields |
+| Generated wording and external datasets | Explanations come from computed planner fields. The simulator uses the organizer archive and local synthetic datasets. |
 | networkx, OR-Tools | The graph has at most a few dozen nodes; the standard library is enough |
 | Append-only backup server (rest-server), WORM storage, air gap | Infrastructure properties that a laptop cannot demonstrate |
 | Authentication and roles | Known limitation; the console binds to loopback |
@@ -121,6 +129,12 @@ Only items the team read in the primary text.
 | CISA #StopRansomware | Backup access and credentials are attack targets |
 | DORA Article 12 (mirror text) | Segregated restore systems, reconciliation; cross-reference only |
 | Chiu 2026, arXiv:2605.16167 (single-author preprint, manufacturing) | Failure-mode checklist, mission-first recovery, baselines |
+| Bruneau et al. (2003), *Earthquake Spectra* 19(4) | Cumulative resilience loss integral $R_{\text{loss}} = \int_0^{T_{\max}} [1 - Q(t)]\,dt$ and normalized resilience index |
+| NIST SP 800-160 Vol. 2 Rev. 1 | Cyber resiliency MOEs and counterfactual bottleneck attribution |
+| Lillibridge et al. (USENIX FAST '13) | Deduplication container fragmentation restore-locality sensitivity (`policy.restore_locality_factor`) |
+| Continella et al. (ACSAC '16, *ShieldFS*) & Kharraz et al. (USENIX Security '16, *UNVEIL*) | Byte-level Shannon entropy ransomware screening on recovered structured payloads ($O(1)$-RAM streaming) |
+| Malcolm et al. (1959, *Operations Research*) & CPM | PERT 3-point RTO breach probability ($P(T > \text{RTO})$) and backward-pass critical-path slack/float |
+| Wachter et al. (2017, *Harvard JOLT*) | Closed-form minimal counterfactual recourse (`min_bandwidth_mbps_for_rto` & non-transfer infeasibility diagnosis) |
 
 ## 8. Open items
 

@@ -75,8 +75,15 @@ class Calendar:
     def __init__(self, bandwidth_sharing: str = "exclusive_lane", locality_factor: float = 1.0):
         self.reservations: list[Reservation] = []
         self.used: dict[str, int] = defaultdict(int)
+        self._by_target: dict[str, list[Reservation]] = defaultdict(list)
+        self._by_lane: dict[str, list[Reservation]] = defaultdict(list)
         self.bandwidth_sharing = bandwidth_sharing
         self.locality_factor = locality_factor
+
+    def _index(self, choice: Reservation) -> None:
+        self._by_target[choice.target_id].append(choice)
+        for endpoint in choice.lanes:
+            self._by_lane[endpoint].append(choice)
 
     def propose(
         self, source: Target, target: Target, release: int, recovered_bytes: int, transfer_bytes: int,
@@ -94,8 +101,11 @@ class Calendar:
         transfer = transfer_seconds(transfer_bytes, bandwidth, self.locality_factor)
         processing = (recovered_bytes + PROCESSING_BYTES_PER_SECOND - 1) // PROCESSING_BYTES_PER_SECOND
         occupied = retrieval + transfer + processing + VALIDATION_SECONDS
-        same_target = [item for item in self.reservations if item.target_id == target.id]
-        shared_lane = [item for item in self.reservations if item.lanes & {source.id, target.id}]
+        same_target = self._by_target[target.id]
+        shared_lane = (
+            self._by_lane[source.id] if source.id == target.id
+            else self._by_lane[source.id] + self._by_lane[target.id]
+        )
         starts = {release}
         starts.update(item.end for item in same_target if item.end >= release)
         if self.bandwidth_sharing == "exclusive_lane":
@@ -106,8 +116,12 @@ class Calendar:
             )
         for start in sorted(starts):
             end = start + occupied
-            intervals = [(max(start, item.start), min(end, item.end)) for item in same_target]
-            if peak_concurrency(intervals) >= target.slots:
+            intervals = [
+                (max(start, item.start), min(end, item.end))
+                for item in same_target
+                if item.end > start and item.start < end
+            ]
+            if len(intervals) >= target.slots and peak_concurrency(intervals) >= target.slots:
                 continue
             transfer_start = start + retrieval
             if self.bandwidth_sharing == "exclusive_lane" and transfer and any(overlaps(
@@ -123,6 +137,7 @@ class Calendar:
     def reserve(self, choice: Reservation) -> None:
         self.reservations.append(choice)
         self.used[choice.target_id] += choice.bytes_reserved
+        self._index(choice)
 
     def recompute_fair_share(
         self, targets: dict[str, Target], deps_by_index: dict[int, list[int]] | None = None,
@@ -216,13 +231,17 @@ class Calendar:
                 item.transfer_bytes, item.region_factor,
             ))
         self.reservations = updated
+        self._by_target.clear()
+        self._by_lane.clear()
+        for choice in updated:
+            self._index(choice)
         return updated
 
     def concurrency(self, reservation: Reservation) -> int:
         return peak_concurrency([
             (max(reservation.start, other.start), min(reservation.end, other.end))
-            for other in self.reservations
-            if other.target_id == reservation.target_id
+            for other in self._by_target[reservation.target_id]
+            if other.end > reservation.start and other.start < reservation.end
         ])
 
 

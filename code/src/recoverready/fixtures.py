@@ -1,5 +1,6 @@
 """Deterministic synthetic input and pre-backup validation oracles."""
 
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,7 +17,13 @@ from .catalog import ROOT
 from .store import stable_json
 
 MIB = 1024**2
-PRESETS = {"tiny": 4 * MIB, "small": 10**9, "medium": 20 * 10**9}
+PRESETS = {
+    "tiny": 4 * MIB,
+    "small": 10**9,
+    "small_5gb": 5 * 10**9,
+    "medium": 20 * 10**9,
+    "large_50gb": 50 * 10**9,
+}
 FIXTURES = ("linux", "database", "kubernetes")
 STATE_MARKER = ".recoverready-owned"
 SEED = 10
@@ -118,9 +125,15 @@ def file_hash(path: Path) -> str:
 
 
 def manifest(root: Path) -> dict:
+    files = regular_files(root)
+    if len(files) >= 4:
+        with ThreadPoolExecutor(max_workers=min(4, len(files))) as pool:
+            digests = list(pool.map(file_hash, files))
+    else:
+        digests = [file_hash(child) for child in files]
     return {
-        child.relative_to(root).as_posix(): {"bytes": child.stat().st_size, "sha256": file_hash(child)}
-        for child in regular_files(root)
+        child.relative_to(root).as_posix(): {"bytes": child.stat().st_size, "sha256": digest}
+        for child, digest in zip(files, digests)
     }
 
 
@@ -132,6 +145,55 @@ def materialize(source: Path, target: Path) -> None:
         destination = under(target, target / relative)
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(file, destination, follow_symlinks=False)
+
+
+def _group_chunks(group: str, allocation: int) -> int:
+    count, index, rem = 0, 0, allocation
+    sizes = (4096, 4096, MIB, 128 * MIB) if group == "duplicate" else (4096, MIB, 128 * MIB)
+    while rem:
+        length = min(sizes[min(index, len(sizes) - 1)], rem)
+        count += (length + MIB - 1) // MIB
+        rem -= length
+        index += 1
+    return count
+
+
+def _write_linux_group(root: Path, group: str, allocation: int, seed: int, version: int, start_chunk: int) -> dict:
+    folder = root / group
+    folder.mkdir(exist_ok=True)
+    duplicate = hashlib.sha256(f"{seed}/duplicate".encode("ascii")).digest()
+    sizes = (4096, 4096, MIB, 128 * MIB) if group == "duplicate" else (4096, MIB, 128 * MIB)
+    entries = {}
+    chunk_index = start_chunk
+    index = 0
+    while allocation:
+        file_limit = sizes[min(index, len(sizes) - 1)]
+        length = min(file_limit, allocation)
+        name = f"{group}/data-{index:03}.bin"
+        key = hashlib.sha256(f"{seed}/{name}".encode("ascii")).digest()
+        prng = random.Random(int.from_bytes(key, "big"))
+        checksum = hashlib.sha256()
+        with (root / name).open("wb") as stream:
+            for offset in range(0, length, MIB):
+                take = min(MIB, length - offset)
+                if group == "random":
+                    content = prng.randbytes(take)
+                else:
+                    pattern = {
+                        "repeat": b"recoverready test fixture ",
+                        "duplicate": duplicate,
+                        "records": b"SYNTHETIC,ACCOUNT,REVIEWED,0\n",
+                    }[group]
+                    content = (pattern * (take // len(pattern) + 1))[:take]
+                if version == 2 and chunk_index % 100 == 0 and group != "duplicate":
+                    content = bytes([content[0] ^ 255]) + content[1:]
+                chunk_index += 1
+                stream.write(content)
+                checksum.update(content)
+        entries[name] = {"bytes": length, "sha256": checksum.hexdigest()}
+        allocation -= length
+        index += 1
+    return entries
 
 
 def write_linux(root: Path, byte_budget: int, seed: int, version: int) -> dict:
@@ -153,41 +215,18 @@ def write_linux(root: Path, byte_budget: int, seed: int, version: int) -> dict:
         "records/control.txt": {"bytes": len(control), "sha256": hashlib.sha256(control).hexdigest()},
         f"records/{marker_name}": {"bytes": len(marker), "sha256": hashlib.sha256(marker).hexdigest()},
     }
-    chunk_index = 0
+    jobs = []
+    offset = 0
     for group, allocation in allocations:
-        folder = root / group
-        folder.mkdir(exist_ok=True)
-        index = 0
-        while allocation:
-            # Include small, medium and large files without making millions of files.
-            sizes = (4096, 4096, MIB, 128 * MIB) if group == "duplicate" else (4096, MIB, 128 * MIB)
-            file_limit = sizes[min(index, len(sizes) - 1)]
-            length = min(file_limit, allocation)
-            name = f"{group}/data-{index:03}.bin"
-            key = hashlib.sha256(f"{seed}/{name}".encode("ascii")).digest()
-            prng = random.Random(int.from_bytes(key, "big"))
-            duplicate = hashlib.sha256(f"{seed}/duplicate".encode("ascii")).digest()
-            checksum = hashlib.sha256()
-            with (root / name).open("wb") as stream:
-                for offset in range(0, length, MIB):
-                    take = min(MIB, length - offset)
-                    if group == "random":
-                        content = prng.randbytes(take)
-                    else:
-                        pattern = {
-                            "repeat": b"recoverready test fixture ",
-                            "duplicate": duplicate,
-                            "records": b"SYNTHETIC,ACCOUNT,REVIEWED,0\n",
-                        }[group]
-                        content = (pattern * (take // len(pattern) + 1))[:take]
-                    if version == 2 and chunk_index % 100 == 0 and group != "duplicate":
-                        content = bytes([content[0] ^ 255]) + content[1:]
-                    chunk_index += 1
-                    stream.write(content)
-                    checksum.update(content)
-            expected[name] = {"bytes": length, "sha256": checksum.hexdigest()}
-            allocation -= length
-            index += 1
+        jobs.append((group, allocation, offset))
+        offset += _group_chunks(group, allocation)
+    with ThreadPoolExecutor(max_workers=min(4, len(jobs))) as pool:
+        futures = [
+            pool.submit(_write_linux_group, root, group, allocation, seed, version, start_chunk)
+            for group, allocation, start_chunk in jobs
+        ]
+        for future in futures:
+            expected.update(future.result())
     return {"files": expected, "marker": f"records/{marker_name}"}
 
 

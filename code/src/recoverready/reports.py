@@ -56,6 +56,16 @@ def checks_html(run: dict) -> str:
         f"The newest backup fails a trust or access check for "
         f"{base['newest_point_fails_trust_checks']} of {base['compared']} workloads with a point to compare.",
         f"Sequential {analysis['timing']['sequential_s']} s; critical path {analysis['timing']['critical_path_s']} s.",
+        *(
+            [
+                f"Bruneau resilience integral: loss {rc['resilience_loss_s']} s, "
+                f"index {rc['resilience_index']}, final availability {int(round(rc['final_availability'] * 100))}%"
+                + (f", Tier-1 complete at {rc['time_to_tier1_complete_s']} s"
+                   if rc.get("time_to_tier1_complete_s") is not None else "")
+                + " (configurable tier weights 3/2/1)."
+            ]
+            if (rc := analysis.get("resilience_curve")) else []
+        ),
         "No production connection and no actual restore. Validation after restore was not run.",
         f"Input digest {repro['input_digest']}; model {repro['model_version']}.",
     ]
@@ -90,6 +100,20 @@ def checks_html(run: dict) -> str:
         if info.get("transaction_watermark"):
             tx = info["transaction_watermark"]
             notes.append(f"Transaction watermark: {tx['posted']} posted, {tx['failed']} failed (latest {tx['latest_posted_at']}).")
+        if info.get("pert_risk"):
+            pr = info["pert_risk"]
+            notes.append(
+                f"PERT RTO risk: breach probability {round(pr['rto_breach_probability'] * 100, 1)}% "
+                f"(expected {pr['expected_s']} s, σ={pr['stddev_s']} s, headroom {pr['rto_headroom_s']} s)."
+            )
+        if info.get("cpm_slack"):
+            sl = info["cpm_slack"]
+            notes.append(
+                f"CPM slack: total float {sl['total_float_s']} s, free float {sl['free_float_s']} s"
+                + (" (critical path)." if sl["on_critical_path"] else ".")
+            )
+        if info.get("minimal_recourse"):
+            notes.append("Minimal recourse: " + info["minimal_recourse"]["summary"])
         if "business_deadline" in info:
             met = info["business_deadline"]["met"]
             notes.append(f"Business deadline {info['business_deadline']['minutes']} min: "
@@ -156,9 +180,16 @@ def report_html(run: dict, decisions: dict, exercises: list[dict]) -> str:
             f"{backup.get('repository_check', 'Recorded')} · Snapshot {backup['snapshot_id'][:12]}"
             if backup.get("snapshot_id") else "Unavailable"
         )
+        entropy = (proof or {}).get("entropy_screen")
+        entropy_html = (
+            f"<p>Shannon entropy screen (ShieldFS/UNVEIL): max {text(entropy['max_entropy_bits'])} bits/byte "
+            f"(threshold &le; {text(entropy['threshold_bits'])}, {text(entropy['files_checked'])} structured files checked).</p>"
+            if entropy else ""
+        )
         provenance = (
             f"<p>Restic repository check: {text(repository)}.</p>"
             f"<p>Synthetic rehearsal validation: {text(proof.get('materialization_source'))}.</p>"
+            f"{entropy_html}"
             if proof else ""
         )
         evidence.append(
