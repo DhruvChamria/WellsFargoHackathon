@@ -73,7 +73,10 @@ def source_available(source: Target, scenario: Scenario) -> bool:
     )
 
 
-def assess_point(catalog: Catalog, point: Point, source: Target, incident: Scenario, withdrawn: bool) -> list[str]:
+def assess_point(
+    catalog: Catalog, point: Point, source: Target, incident: Scenario, withdrawn: bool,
+    chain_assumption: str = "assumed_complete",
+) -> list[str]:
     job = catalog.jobs[point.job_id]
     policy = catalog.policies[job.policy_id]
     cyber = incident.kind == "RANSOMWARE"
@@ -84,16 +87,21 @@ def assess_point(catalog: Catalog, point: Point, source: Target, incident: Scena
         ("FUTURE_POINT", point.created > incident.incident or job.end > incident.incident),
         ("EXPIRED", (incident.incident - point.created).total_seconds() >= policy.retention_days * 86400),
         ("INTEGRITY_FAILED", point.integrity == "FAILED"),
-        ("INTEGRITY_UNKNOWN", point.integrity not in ("VERIFIED", "FAILED")),
+        ("INTEGRITY_UNKNOWN", (cyber or incident.require_verified) and point.integrity not in ("VERIFIED", "FAILED")),
         ("SCAN_SUSPICIOUS", point.scan == "SUSPICIOUS"),
-        ("SCAN_UNKNOWN", point.scan not in ("CLEAN", "SUSPICIOUS")),
-        ("AFTER_COMPROMISE", cyber and (incident.compromise is None or point.created >= incident.compromise)),
+        ("SCAN_UNKNOWN", (cyber or incident.require_clean) and point.scan not in ("CLEAN", "SUSPICIOUS")),
+        ("AFTER_COMPROMISE", incident.compromise is not None and point.created >= incident.compromise),
         ("IMMUTABILITY_REQUIRED", (cyber or incident.require_immutable) and not (point.immutable and source.immutable)),
         ("COPY_ISOLATION_REQUIRED", cyber and not (point.isolated_copy and source.isolated)),
-        ("CHAIN_UNPROVEN", not point.complete),
+        ("CHAIN_UNPROVEN", not point.complete and chain_assumption == "strict"),
         ("NO_AVAILABLE_SOURCE", not source_available(source, incident)),
     )
     return [code for code, present in checks if present]
+
+
+def soft_trust(point: Point) -> bool:
+    """A point that is eligible only because unknown integrity/scan evidence was not mandatory here."""
+    return point.integrity not in ("VERIFIED", "FAILED") or point.scan not in ("CLEAN", "SUSPICIOUS")
 
 
 def assess_target(target: Target, incident: Scenario, platform: str, size: int, reserved: int, validator: bool) -> list[str]:
@@ -239,7 +247,9 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
         )]
         for point in catalog.points_by_workload.get(key, ()):
             source = targets[catalog.jobs[point.job_id].source_id]
-            point_reasons = assess_point(catalog, point, source, scenario, point.id in request.overrides.points)
+            point_reasons = assess_point(
+                catalog, point, source, scenario, point.id in request.overrides.points, request.chain_assumption,
+            )
             point_targets = []
             for target in target_options:
                 target_reasons = assess_target(
@@ -251,7 +261,10 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
                     blockers.extend(target_reasons)
                 if not point_reasons and not target_reasons:
                     choice = calendar.propose(source, target, release, workload.size_bytes, workload.size_bytes)
-                    pairs.append((-point.created.timestamp(), choice.end, point.id, source.id, target.id, point, choice))
+                    trust_rank = 1 if soft_trust(point) else 0
+                    pairs.append(
+                        (trust_rank, -point.created.timestamp(), choice.end, point.id, source.id, target.id, point, choice)
+                    )
             records.append(PointDecision(
                 point_id=point.id, created=utc(point.created), source_id=source.id,
                 stored_bytes=point.stored_bytes, reasons=point_reasons, targets=point_targets,
@@ -265,7 +278,7 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
             save(result, blockers or ["NO_RECOVERY_POINT"])
             continue
 
-        *_, point, choice = min(pairs, key=lambda pair: pair[:5])
+        *_, point, choice = min(pairs, key=lambda pair: pair[:6])
         calendar.reserve(choice)
         reservations[key] = choice
         scheduled.append(key)
@@ -292,6 +305,8 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
             "bottleneck": max(phases.model_dump(), key=phases.model_dump().get),  # deterministic on ties
             "fixture_version": point.fixture_version,
             "exercise_eligible": bool(workload.fixture and point.fixture_version and targets[choice.target_id].isolated),
+            "chain_assumed": not point.complete and request.chain_assumption == "assumed_complete",
+            "evidence_conditional": soft_trust(point),
         })
         save(result, reasons)
 
@@ -301,7 +316,13 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
     actions = list(dict.fromkeys(action for result in ordered for action in result.actions))
     assumptions = [
         "Catalog estimates use modeled staging compatibility and runbook checks.",
-        "Archive incremental ancestry is unverified. Fixture snapshots are explicitly complete.",
+        f'Archive incremental ancestry is unverified. chain_assumption="{request.chain_assumption}": '
+        + ("points are treated as self-contained unless rejected on other grounds (flagged chain_assumed)."
+           if request.chain_assumption == "assumed_complete" else
+           "points lacking a proven full-chain ancestor are rejected (CHAIN_UNPROVEN)."),
+        "Fixture snapshots are explicitly complete regardless of chain_assumption.",
+        "Security-first selection: among eligible points, verified/clean evidence is preferred over recency; "
+        "a point kept only because unknown evidence was not mandatory here is flagged evidence_conditional.",
         "One exclusive transfer lane per endpoint. RTO upper sensitivity is 125% of nominal.",
     ]
     effective_inputs = {

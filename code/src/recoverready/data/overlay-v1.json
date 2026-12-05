@@ -21,6 +21,7 @@
       {"version": 2, "time": "2026-11-25T11:57:00Z"}
     ]},
     {"id": "FX-CYBER", "name": "Customer documents rehearsal", "platform": "Linux", "fixture": null, "priority": 1, "rpo": 30, "rto": 15, "bytes": 4194304, "tier": "Gold", "points": [
+      {"version": 0, "time": "2026-11-25T11:30:00Z"},
       {"version": 1, "time": "2026-11-25T11:15:00Z", "immutable": false},
       {"version": 2, "time": "2026-11-25T11:54:00Z", "scan": "SUSPICIOUS"}
     ]}
@@ -28,7 +29,7 @@
   "dependencies": {"FX-KUBE": ["FX-LINUX"]},
   "scenarios": [
     {"scenario_id":"FX-DELETION","scenario_name":"Accidental file deletion","description":"Recover a documents fixture from its latest verified complete snapshot.","scenario_type":"ACCIDENTAL_DELETION","affected_workloads":["FX-LINUX"]},
-    {"scenario_id":"FX-DB-CORRUPTION","scenario_name":"Database corruption","description":"Recover the approved SQLite fixture and validate its records and business query.","scenario_type":"DATABASE_CORRUPTION","affected_workloads":["FX-DB"]},
+    {"scenario_id":"FX-DB-CORRUPTION","scenario_name":"Database corruption","description":"Recover the approved SQLite fixture and validate its records and business query.","scenario_type":"DATABASE_CORRUPTION","affected_workloads":["FX-DB"],"compromise_start_time":"2026-11-25T11:56:00Z"},
     {"scenario_id":"FX-KUBE-LOSS","scenario_name":"Kubernetes workload loss","description":"Recover the fixture dependency before its application configuration and volume.","scenario_type":"WORKLOAD_LOSS","affected_workloads":["FX-KUBE","FX-LINUX"]},
     {"scenario_id":"FX-CAPACITY","scenario_name":"Recovery target at capacity","description":"Demonstrate the effect of available space on a viable plan.","scenario_type":"CAPACITY_SHORTAGE","affected_workloads":["FX-LINUX"],"default_target_gb":{"FX-VAULT":0}},
     {"scenario_id":"FX-RANSOMWARE","scenario_name":"Ransomware clean-room decision","description":"Explain why the suspicious newer copy and mutable older copy fail approval.","scenario_type":"RANSOMWARE","affected_workloads":["FX-CYBER"],"compromise_start_time":"2026-11-25T11:40:00Z","require_immutable":true,"require_verified_integrity":true,"require_clean_malware_scan":true}

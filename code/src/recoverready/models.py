@@ -144,6 +144,7 @@ class PlanRequest(StrictPayload):
     scenario_id: Identifier
     workload_ids: list[Identifier] | None = Field(default=None, min_length=1, max_length=32)
     overrides: Overrides = Field(default_factory=Overrides)
+    chain_assumption: Literal["assumed_complete", "strict"] = "assumed_complete"
 
     @field_validator("workload_ids")
     @classmethod
@@ -209,6 +210,8 @@ class WorkloadResult(BaseModel):
     fixture: str | None = None
     fixture_version: int | None = None
     exercise_eligible: bool = False
+    chain_assumed: bool = False
+    evidence_conditional: bool = False
     reasons: list[str] = Field(default_factory=list)
     actions: list[str] = Field(default_factory=list)
     decisions: list[PointDecision] = Field(default_factory=list)
