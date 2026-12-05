@@ -16,6 +16,7 @@ const reasonLabels = {
   COPY_ISOLATION_REQUIRED:"Confirmed isolated copy required",
   NO_AVAILABLE_SOURCE:"Source is unavailable",
   CAPACITY_SHORT:"Insufficient available capacity",
+  HOST_CAPACITY_SHORT:"Destination host has insufficient free space",
   DEPENDENCY_CYCLE:"Dependency cycle",
   DEPENDENCY_BLOCKED:"Prerequisite blocked",
   TARGET_DISABLED:"Target is disabled",
@@ -219,7 +220,8 @@ function getOverrides() {
 function getPolicy() {
   return {
     selection: field("selection").value, ordering: field("ordering").value, retention_boundary: field("retention-boundary").value,
-    isolated_copy: field("isolated-meaning").value, staging_overhead: (field("overhead").valueAsNumber || 0) / 100,
+    isolated_copy: field("isolated-meaning").value, replicated_copy: field("replicated-meaning").value,
+    staging_overhead: (field("overhead").valueAsNumber || 0) / 100,
     bandwidth_sharing: field("bandwidth-sharing").value,
     restore_locality_factor: Number(field("restore-locality").value) || 1.0
   };
@@ -433,8 +435,23 @@ function checksPanel(workload) {
       drift.interval_hours + " h" + (drift.schedule_can_meet_rpo ? "" : ", which cannot meet the RPO"));
   }
   if (info.point_in_time) {
-    line("Exact point-in-time recovery", "unavailable. " + info.point_in_time.reason +
+    const pitState = info.point_in_time.exact_point_in_time === "AVAILABLE" ? "available" : "unavailable";
+    line("Exact point-in-time recovery", pitState + ". " + info.point_in_time.reason +
       (info.point_in_time.warning ? " " + info.point_in_time.warning : ""));
+  }
+  if (info.dependent_delays?.length) {
+    line("Delay propagated to dependents", info.dependent_delays.map(d =>
+      d.name + (d.dependency_wait_s != null ? " (wait " + seconds(d.dependency_wait_s) + ", completes " + seconds(d.completion_s) + ")" : " (" + statusLabels[d.status] + ")")
+    ).join("; "));
+  }
+  if (info.degraded_components?.length) {
+    line("Degraded components on route (advisory)", info.degraded_components.map(c =>
+      c.component_id + " " + c.type + " on " + targetName(c.target_id)
+    ).join(", "));
+  }
+  if (info.transaction_watermark) {
+    line("Transaction watermark", info.transaction_watermark.posted + " posted, " +
+      info.transaction_watermark.failed + " failed (latest " + timeStamp(info.transaction_watermark.latest_posted_at) + ")");
   }
   line("Recovery point time", info.watermark_basis);
   line("Where facts come from", Object.entries(info.sources).map(([key, value]) =>

@@ -19,7 +19,7 @@ Status words:
 | Corruption and deletion time as inputs | Built | `overrides.incident` |
 | Retention boundary as a choice | Built | `policy.retention_boundary` |
 | Meaning of `isolated_copy` as a choice | Built | `policy.isolated_copy`; the replica reading is labelled an assumption |
-| `replicated=true` does not locate a copy | Built | `unlocated_replicas` insight |
+| `replicated=true` does not locate a copy | Built | `unlocated_replicas` insight + opt-in `policy.replicated_copy=flag_means_alternate_replica` (explicitly labelled assumption) |
 | Incremental chain unproven | Built | strict mode, `chain` insight |
 | Exact point-in-time recovery needs base and log chain | Built, Simulated | `point_in_time` insight; `log-chain` exercise |
 | Unknown evidence never reads as ready | Built | `AT_RISK` cap |
@@ -53,6 +53,8 @@ Status words:
 | Deduplication / chunk fragmentation restore penalty (Lillibridge FAST '13) | Built | `policy.restore_locality_factor` (default 1.0, sensitivity row in `POST /api/v1/compare`, labelled assumption in `warnings`) |
 | Sequential against critical-path duration | Built | `analysis.timing` |
 | Recovery waves | Built | `analysis.recovery_waves` |
+| Per-dependent delay propagation (`D4+`) | Built | `insights.dependent_delays` (exact wait & completion propagated to downstream dependents in run) |
+| Same-schema synthetic dataset generator & `data/extensions/*` engine wiring | Built | `recoverready.datagen` (`RR_DATASET` loader + optional `hosts`, `components`, `chains`, `incidents`, `residency`, `deadlines`, `transactions` enforcement in `catalog.py`/`engine.py`/`insights.py`) |
 | Cycle detection with witness, blocked dependents, edge to review | Built | scenario `RR-CYCLE`; no edge is removed |
 | Criticality or earliest-deadline ordering after safety | Built | `policy.ordering` |
 | Settlement deadline separate from RTO | Built | `overrides.deadlines`; `settlement-deadline` exercise |
@@ -103,7 +105,7 @@ Status words:
 | networkx, OR-Tools | The graph has at most a few dozen nodes; the standard library is enough |
 | Append-only backup server (rest-server), WORM storage, air gap | Infrastructure properties that a laptop cannot demonstrate |
 | Authentication and roles | Known limitation; the console binds to loopback |
-| Synthetic extension files (copies, incidents, hosts, chains, residency, transactions) | Assigned to the data-generator task (issue 2) |
+| Synthetic extension files (copies, incidents, hosts, chains, residency, transactions) | **Built & integrated** (`recoverready.datagen` + `catalog.apply_extensions` + `engine.py`/`insights.py`) |
 | DORA, Sheltered Harbor or compliance claims | Compliance is not claimed. Sheltered Harbor was never read at source |
 
 ## 7. Standards the design borrows from

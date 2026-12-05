@@ -1,4 +1,6 @@
 .env
+.env.*
+!.env.example
 __pycache__/
 *.pyc
 node_modules/
@@ -8,18 +10,13 @@ dist/
 build/
 target/
 .DS_Store
-
-.env
-.env.*
-!.env.example
-.venv/
-__pycache__/
-node_modules/
 *.mp4
 notes/
+.recoverready/
+.recoverready-tools/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
-
-.recoverready/
-.recoverready-tools/
+# Synthetic dataset generator output (issue #2) -- generate locally, never commit it.
+/generated/
+*.dataset.zip

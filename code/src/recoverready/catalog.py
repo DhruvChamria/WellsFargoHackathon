@@ -4,10 +4,11 @@ import csv
 import hashlib
 import io
 import json
+import os
 import re
 import zipfile
 from collections import defaultdict
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -53,6 +54,7 @@ class Catalog:
     failed_by_workload: dict[str, tuple[Job, ...]]
     organizer_counts: dict[str, int]
     provenance: str
+    extensions: dict = field(default_factory=dict)
 
     def public(self) -> dict:
         return {
@@ -289,7 +291,113 @@ def extend_fixtures(overlay, workloads, policies, jobs, points, targets, depende
         dependencies[key] = tuple(values)
 
 
-def load_catalog(archive_path: Path | bytes = ARCHIVE, overlay_path: Path = OVERLAY) -> Catalog:
+def default_archive() -> Path:
+    """RR_DATASET overrides the archive path (e.g. a generated dataset.zip); unset -> organiser data."""
+    override = os.environ.get("RR_DATASET")
+    return Path(override) if override else ARCHIVE
+
+
+def optional_extension_rows(archive: zipfile.ZipFile, name: str) -> list[dict[str, str]]:
+    path = f"data/extensions/{name}.csv"
+    if path not in archive.namelist():
+        return []
+    text = io.StringIO(archive.read(path).decode("utf-8-sig"))
+    return list(csv.DictReader(text))
+
+
+def apply_extensions(
+    archive: zipfile.ZipFile, workloads: dict[str, Workload], targets: dict[str, Target],
+    points: dict[str, Point], scenarios: dict[str, Scenario],
+) -> dict:
+    """Optionally consume data/extensions/*.csv produced by recoverready.datagen.
+    No-op when data/extensions/ is absent (organiser archive remains completely unchanged).
+    """
+    ext: dict = {
+        "present": False, "chains": {}, "incidents": {}, "residency": {},
+        "deadlines": {}, "transactions": {}, "degraded_components": [], "services_down": [],
+    }
+    component_field = {
+        "network": "network_available", "dns": "dns_available", "host": "host_reachable",
+        "cluster": "compute_available", "storage": "storage_available", "credential": "credential_available",
+    }
+    for row in optional_extension_rows(archive, "hosts"):
+        ext["present"] = True
+        tid = row.get("target_id", "")
+        if tid in targets:
+            changes = {}
+            if row.get("host_available_gb"):
+                changes["host_available_bytes"] = number(row["host_available_gb"], GB)
+            if row.get("platforms"):
+                changes["platforms"] = tuple(p.strip() for p in row["platforms"].split(";") if p.strip())
+            if changes:
+                targets[tid] = replace(targets[tid], **changes)
+
+    for row in optional_extension_rows(archive, "components"):
+        ext["present"] = True
+        tid, ctype, status = row.get("target_id", ""), row.get("type", "").strip().lower(), row.get("status", "").strip().upper()
+        if status == "DOWN":
+            if ctype == "kms" and "key_service" not in ext["services_down"]:
+                ext["services_down"].append("key_service")
+            elif tid in targets and ctype in component_field:
+                targets[tid] = replace(targets[tid], **{component_field[ctype]: False})
+        elif status == "DEGRADED":
+            ext["degraded_components"].append({
+                "component_id": row.get("component_id", ""), "target_id": tid,
+                "workload_id": row.get("workload_id", ""), "type": ctype, "status": status,
+            })
+
+    for row in optional_extension_rows(archive, "chains"):
+        ext["present"] = True
+        pid = row.get("recovery_point_id", "")
+        if pid in points and row.get("base_point_id"):
+            points[pid] = replace(points[pid], complete=True)
+            ext["chains"][pid] = {
+                "parent_point_id": row.get("parent_point_id", ""),
+                "base_point_id": row.get("base_point_id", ""),
+                "log_from": row.get("log_from", ""),
+                "log_to": row.get("log_to", ""),
+            }
+
+    for row in optional_extension_rows(archive, "incidents"):
+        ext["present"] = True
+        sid = row.get("scenario_id", "")
+        if sid in scenarios:
+            ext["incidents"][sid] = {
+                "corruption_time": row.get("corruption_time") or None,
+                "deletion_time": row.get("deletion_time") or None,
+            }
+
+    for row in optional_extension_rows(archive, "residency"):
+        ext["present"] = True
+        wid = row.get("workload_id", "")
+        if wid in workloads and row.get("allowed_regions"):
+            ext["residency"][wid] = [r.strip() for r in row["allowed_regions"].split(";") if r.strip()]
+
+    for row in optional_extension_rows(archive, "deadlines"):
+        ext["present"] = True
+        wid = row.get("workload_id", "")
+        if wid in workloads and row.get("deadline_utc"):
+            ext["deadlines"][wid] = row["deadline_utc"]
+
+    txns_by_wl: dict[str, list[dict]] = defaultdict(list)
+    for row in optional_extension_rows(archive, "transactions"):
+        ext["present"] = True
+        wid = row.get("workload_id", "")
+        if wid in workloads:
+            txns_by_wl[wid].append(row)
+    for wid, rows in txns_by_wl.items():
+        posted = [r for r in rows if r.get("status") == "POSTED"]
+        failed = [r for r in rows if r.get("status") != "POSTED"]
+        ext["transactions"][wid] = {
+            "total": len(rows), "posted": len(posted), "failed": len(failed),
+            "latest_posted_at": max((r.get("posted_at", "") for r in posted), default=None),
+        }
+    return ext
+
+
+def load_catalog(archive_path: Path | bytes | None = None, overlay_path: Path = OVERLAY) -> Catalog:
+    if archive_path is None:
+        archive_path = default_archive()
     archive_bytes = archive_path if isinstance(archive_path, bytes) else archive_path.read_bytes()
     overlay_bytes = overlay_path.read_bytes()
     overlay = json.loads(overlay_bytes)
@@ -322,6 +430,7 @@ def load_catalog(archive_path: Path | bytes = ARCHIVE, overlay_path: Path = OVER
                 scenarios[item.id] = item
             except (ValueError, TypeError, KeyError) as exc:
                 raise CatalogError(f"data/scenarios.json: item {index}: {exc}") from exc
+        extensions = apply_extensions(archive, workloads, targets, points, scenarios)
     counts = {
         "workloads": len(workloads), "policies": len(policies), "jobs": len(jobs), "points": len(points),
        "dependencies": len(dependency_ids), "targets": len(targets), "scenarios": len(scenarios),
@@ -347,5 +456,5 @@ def load_catalog(archive_path: Path | bytes = ARCHIVE, overlay_path: Path = OVER
         version, workloads, policies, jobs, points, targets, scenarios, dict(dependencies),
         {key: tuple(value) for key, value in points_by_workload.items()},
         {key: tuple(value) for key, value in failed_by_workload.items()},
-        counts, overlay["provenance"],
+        counts, overlay["provenance"], extensions,
     )

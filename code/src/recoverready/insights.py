@@ -206,24 +206,64 @@ def workload_insights(catalog, scenario, request, workload, result, records, pai
                     "note": "Advisory only. This does not change point trust.",
                 }
         target = targets[result.target_id]
-        if not workload.fixture and target.region != workload.region:
-            info["residency_warning"] = (
-                f"Data from {workload.region} would be recovered in {target.region}. "
-                "No residency rule is supplied; confirm this is permitted."
-            )
+        ext = getattr(catalog, "extensions", None) or {}
+        allowed_regions = ext.get("residency", {}).get(workload.id)
+        if not workload.fixture:
+            if allowed_regions:
+                if target.region not in allowed_regions:
+                    info["residency_warning"] = (
+                        f"RESIDENCY POLICY VIOLATION: {workload.region} workload recovered in {target.region}, "
+                        f"outside declared allowed_regions ({', '.join(allowed_regions)})."
+                    )
+            elif target.region != workload.region:
+                info["residency_warning"] = (
+                    f"Data from {workload.region} would be recovered in {target.region}. "
+                    "No residency rule is supplied; confirm this is permitted."
+                )
+        degraded = [
+            c for c in ext.get("degraded_components", ())
+            if c.get("target_id") in (result.source_id, result.target_id)
+        ]
+        if degraded:
+            info["degraded_components"] = degraded
 
+    ext = getattr(catalog, "extensions", None) or {}
     if scenario.kind == "DATABASE_CORRUPTION" and workload.platform in DATABASE_PLATFORMS:
-        info["point_in_time"] = {
-            "exact_point_in_time": "UNAVAILABLE",
-            "reason": "No base backup and transaction-log chain is supplied.",
-            "fallback": "Whole recovery point, with its data-loss window" if chosen else None,
-        }
-        if not (request.overrides.incident and request.overrides.incident.corruption_time) and not scenario.compromise:
+        chain_ext = ext.get("chains", {}).get(chosen.id) if chosen else None
+        if chain_ext and chain_ext.get("base_point_id") and chain_ext.get("log_from") and chain_ext.get("log_to"):
+            info["point_in_time"] = {
+                "exact_point_in_time": "AVAILABLE",
+                "base_point_id": chain_ext["base_point_id"],
+                "log_window": {"from": chain_ext["log_from"], "to": chain_ext["log_to"]},
+                "reason": (
+                    f"Base backup {chain_ext['base_point_id']} and transaction log window "
+                    f"{chain_ext['log_from']} to {chain_ext['log_to']} supplied in data/extensions/chains.csv."
+                ),
+            }
+        else:
+            info["point_in_time"] = {
+                "exact_point_in_time": "UNAVAILABLE",
+                "reason": "No base backup and transaction-log chain is supplied.",
+                "fallback": "Whole recovery point, with its data-loss window" if chosen else None,
+            }
+        if not (request.overrides.incident and request.overrides.incident.corruption_time) and not scenario.compromise and not ext.get("incidents", {}).get(scenario.id, {}).get("corruption_time"):
             info["point_in_time"]["warning"] = (
                 "No corruption time was given, so a point taken at the incident time may already contain the damage."
             )
 
+    if workload.id in ext.get("transactions", {}):
+        info["transaction_watermark"] = ext["transactions"][workload.id]
+
     deadline = request.overrides.deadlines.get(workload.id)
+    if deadline is None and workload.id in ext.get("deadlines", {}):
+        from .catalog import instant as parse_instant
+        try:
+            dl_utc = parse_instant(ext["deadlines"][workload.id])
+            dl_min = round((dl_utc - scenario.incident).total_seconds() / 60)
+            if dl_min > 0:
+                deadline = dl_min
+        except ValueError:
+            pass
     if deadline is not None:
         met = None if result.completion_s is None else result.completion_s <= deadline * 60
         info["business_deadline"] = {"minutes": deadline, "met": met}

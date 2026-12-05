@@ -90,8 +90,18 @@ def source_problems(source: Target, scenario: Scenario) -> list[str]:
     return [code for code, present in checks if present]
 
 
-def incident_cutoffs(scenario: Scenario, request: PlanRequest) -> dict[str, datetime]:
+def incident_cutoffs(scenario: Scenario, request: PlanRequest, extensions: dict | None = None) -> dict[str, datetime]:
     cutoffs = {"AFTER_COMPROMISE": scenario.compromise} if scenario.compromise else {}
+    ext_inc = (extensions or {}).get("incidents", {}).get(scenario.id) or {}
+    for code, field in (("AFTER_CORRUPTION", "corruption_time"), ("AFTER_DELETION", "deletion_time")):
+        raw = ext_inc.get(field)
+        if raw:
+            try:
+                value = instant(raw)
+                if value <= scenario.incident and not (code == "AFTER_CORRUPTION" and value == scenario.compromise):
+                    cutoffs[code] = min(value, cutoffs.get(code, value))
+            except ValueError:
+                pass
     given = request.overrides.incident
     for code, field in (("AFTER_COMPROMISE", "compromise_time"), ("AFTER_CORRUPTION", "corruption_time"),
                         ("AFTER_DELETION", "deletion_time")):
@@ -353,9 +363,12 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
             raise PlanInputError("override has an unknown resource ID")
     if request.overrides.deadlines.keys() - catalog.workloads.keys():
         raise PlanInputError("override has an unknown resource ID")
-    cutoffs = incident_cutoffs(scenario, request)
+    cutoffs = incident_cutoffs(scenario, request, catalog.extensions)
     policy = request.policy
-    key_service = request.overrides.services.get("key_service", "key_service" not in scenario.services_down)
+    ext_down = set(catalog.extensions.get("services_down", ()))
+    key_service = request.overrides.services.get(
+        "key_service", "key_service" not in scenario.services_down and "key_service" not in ext_down,
+    )
     dependencies = dict(catalog.dependencies)
     for extra in (scenario.extra_dependencies, request.overrides.dependencies):
         for key, added in extra.items():
@@ -464,7 +477,13 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
         host_shortfalls = {}
         needed = ceil(workload.size_bytes * (1 + policy.staging_overhead))
         assumed_replicas = set()
+        assumed_replicated_sources: dict[str, str] = {}
         vault = next((t for t in targets.values() if t.kind == "Isolated Vault"), None)
+        available_alt_sources = sorted(
+            (t for t in targets.values() if t.kind != "Fixture Source" and t.kind != "Fixture Vault"
+             and not source_problems(t, scenario)),
+            key=lambda t: (-t.bandwidth_mbps, t.id),
+        )
         for point in catalog.points_by_workload.get(key, ()):
             source = targets[catalog.jobs[point.job_id].source_id]
             if (policy.isolated_copy == "flag_means_vault_replica" and point.isolated_copy and vault is not None
@@ -473,6 +492,13 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
                     and (scenario.kind == "RANSOMWARE" or source_problems(source, scenario))):
                 source = vault
                 assumed_replicas.add(point.id)
+            elif (policy.replicated_copy == "flag_means_alternate_replica" and point.replicated
+                    and not workload.fixture and scenario.kind != "RANSOMWARE"
+                    and source_problems(source, scenario)):
+                alt = next((cand for cand in available_alt_sources if cand.id != source.id), None)
+                if alt is not None:
+                    source = alt
+                    assumed_replicated_sources[point.id] = alt.id
             point_reasons = assess_point(
                 catalog, point, source, scenario, point.id in request.overrides.points, request.chain_assumption,
                 cutoffs, key_service, policy.retention_boundary,
@@ -575,6 +601,11 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
             result.insights["assumed_replica"] = (
                 "ASSUMPTION: the isolated_copy flag is read as a readable replica in the isolated vault."
             )
+        elif point.id in assumed_replicated_sources:
+            result.insights["assumed_replica"] = (
+                f"ASSUMPTION: replicated=true is read as a readable replica at {assumed_replicated_sources[point.id]} "
+                "(no replica location is recorded in the archive)."
+            )
         save(result, reasons)
 
     if policy.bandwidth_sharing == "fair_share" and reservations:
@@ -614,7 +645,25 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
     for key, choice in reservations.items():
         results[key].concurrent_jobs = calendar.concurrency(choice)
     add_workload_impacts(catalog, scenario, graph, results)
-    for item in results.values():
+    run_dependents = reverse_dependencies(graph)
+    for key, item in results.items():
+        if key in run_dependents:
+            delays = []
+            for dep_id in sorted(run_dependents[key]):
+                dep_item = results[dep_id]
+                delays.append({
+                    "workload_id": dep_id,
+                    "name": dep_item.name,
+                    "status": dep_item.status,
+                    "dependency_wait_s": dep_item.phases.dependency_wait if dep_item.phases else None,
+                    "completion_s": dep_item.completion_s,
+                    "rto_overrun_s": (
+                        max(0, dep_item.completion_s - dep_item.rto_goal_s)
+                        if dep_item.completion_s is not None else None
+                    ),
+                })
+            if delays:
+                item.insights["dependent_delays"] = delays
         item.insights["explanation"] = explain(item)
         item.insights["guardrails"] = guardrails(item, targets, scenario)
     ordered = [results[key] for key in scheduled] + [results[key] for key in sorted(results.keys() - reservations.keys())]
@@ -631,7 +680,11 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
          if policy.selection == "security_first" else
          "Time-first selection: the earliest finish wins among points that already pass every safety gate."),
         f"Retention boundary: {policy.retention_boundary}. Isolated-copy meaning: {policy.isolated_copy}. "
-        f"Working-space overhead: {policy.staging_overhead:.0%}.",
+        f"Replicated-copy meaning: {policy.replicated_copy}. Working-space overhead: {policy.staging_overhead:.0%}.",
+        *(
+            ["Dataset extensions loaded from data/extensions/ (hosts, components, chains, incidents, residency, deadlines, transactions)."]
+            if catalog.extensions.get("present") else []
+        ),
         ("One exclusive transfer lane per endpoint. RTO upper sensitivity is 125% of nominal."
          if policy.bandwidth_sharing == "exclusive_lane" else
          "Fair-share bandwidth across concurrent transfers on shared endpoints (event-driven redistribution). "

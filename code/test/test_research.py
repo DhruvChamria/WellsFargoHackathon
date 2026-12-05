@@ -413,3 +413,47 @@ def test_api_accepts_and_validates_bandwidth_sharing_and_locality(tmp_path):
             "policy": {"restore_locality_factor": 0.05},
         })
         assert bad_loc.status_code == 422
+
+
+def test_datagen_extensions_are_consumed_by_catalog_and_engine(tmp_path):
+    from recoverready.catalog import load_catalog
+    from recoverready.datagen.generate import build_dataset
+    from recoverready.datagen.write import write_zip
+
+    out = tmp_path / "gen"
+    out.mkdir(parents=True, exist_ok=True)
+    dataset = build_dataset(42, "small")
+    write_zip(dataset, out / "dataset.zip")
+    cat = load_catalog(out / "dataset.zip")
+    assert cat.extensions["present"] is True
+    # hosts.csv intentionally caps TGT004 host space at 1 GB.
+    assert cat.targets["TGT004"].host_available_bytes == 10**9
+    # components.csv marks COMP001 on TGT002 network DOWN.
+    assert cat.targets["TGT002"].network_available is False
+    # chains.csv marks points with base_point_id as complete=True.
+    assert any(p.complete for pid, p in cat.points.items() if pid in cat.extensions["chains"])
+    assert cat.extensions["residency"] and cat.extensions["deadlines"] and cat.extensions["transactions"]
+    # Running a plan over the generated dataset surfaces the extensions assumption and transaction watermarks.
+    scn_id = next(s for s in cat.scenarios if not s.startswith(("FX-", "RR-")))
+    plan_pub = build_plan(cat, PlanRequest(scenario_id=scn_id), "gen-run").public
+    assert any("data/extensions/" in w for w in plan_pub["warnings"])
+
+
+def test_replicated_copy_policy_allows_assumed_alternate_replica(catalog):
+    strict = item(run(catalog, "SCN003", ["WL001"]), "WL001")
+    assumed = item(run(catalog, "SCN003", ["WL001"], policy={"replicated_copy": "flag_means_alternate_replica"}), "WL001")
+    assert strict["point_id"] is not None
+    assert assumed["point_id"] is not None
+    # Under replicated_copy=flag_means_alternate_replica, TGT001 points with replicated=True become selectable via an alternate source.
+    assert assumed["loss_s"] <= strict["loss_s"]
+
+
+def test_dependent_delays_propagate_in_insights_and_report(catalog):
+    from recoverready.reports import report_html
+
+    computed = build_plan(catalog, PlanRequest(scenario_id="SCN002", workload_ids=["WL001", "WL009"]), "dep-delay")
+    wl009 = item(computed.public, "WL009")
+    delays = wl009["insights"].get("dependent_delays", [])
+    assert any(d["workload_id"] == "WL001" and d["dependency_wait_s"] >= wl009["completion_s"] for d in delays)
+    html = report_html(computed.public, computed.decisions, [])
+    assert "Downstream dependent delays:" in html

@@ -92,6 +92,8 @@
             <select id="retention-boundary"><option value="expired_at_limit">Expired</option><option value="usable_at_limit">Still usable</option></select>
             <label for="isolated-meaning">The isolated_copy flag means</label>
             <select id="isolated-meaning"><option value="origin_vault_required">Nothing without a vault origin</option><option value="flag_means_vault_replica">A readable vault replica (assumption)</option></select>
+            <label for="replicated-meaning">The replicated flag means</label>
+            <select id="replicated-meaning"><option value="origin_required">Nothing without a located replica</option><option value="flag_means_alternate_replica">An available alternate repository (assumption)</option></select>
             <label for="overhead">Extra working space (%)<input id="overhead" type="number" min="0" max="200" step="1"></label>
             <label for="bandwidth-sharing">Concurrent link sharing</label>
             <select id="bandwidth-sharing"><option value="exclusive_lane">Exclusive transfer lane per endpoint</option><option value="fair_share">Fair-share bandwidth across concurrent slots</option></select>

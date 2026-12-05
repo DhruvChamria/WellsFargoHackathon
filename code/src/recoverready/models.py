@@ -157,6 +157,7 @@ class PlanPolicy(StrictPayload):
     selection: Literal["security_first", "time_first"] = "security_first"
     retention_boundary: Literal["expired_at_limit", "usable_at_limit"] = "expired_at_limit"
     isolated_copy: Literal["origin_vault_required", "flag_means_vault_replica"] = "origin_vault_required"
+    replicated_copy: Literal["origin_required", "flag_means_alternate_replica"] = "origin_required"
     staging_overhead: float = Field(default=0.0, ge=0, le=2)
     ordering: Literal["criticality", "earliest_deadline"] = "criticality"
     bandwidth_sharing: Literal["exclusive_lane", "fair_share"] = "exclusive_lane"

@@ -74,7 +74,22 @@ def checks_html(run: dict) -> str:
         if "unlocated_replicas" in info:
             notes.append(info["unlocated_replicas"]["note"])
         if "point_in_time" in info:
-            notes.append("Exact point-in-time recovery unavailable. " + info["point_in_time"]["reason"])
+            pit = info["point_in_time"]
+            pit_state = "available" if pit.get("exact_point_in_time") == "AVAILABLE" else "unavailable"
+            notes.append(f"Exact point-in-time recovery {pit_state}. " + pit["reason"])
+        if info.get("dependent_delays"):
+            dep_str = ", ".join(
+                f"{d['name']} (wait {d['dependency_wait_s']} s)" if d["dependency_wait_s"] is not None
+                else f"{d['name']} ({d['status']})"
+                for d in info["dependent_delays"]
+            )
+            notes.append(f"Downstream dependent delays: {dep_str}.")
+        if info.get("degraded_components"):
+            deg_str = ", ".join(f"{c['component_id']} ({c['type']} on {c['target_id']})" for c in info["degraded_components"])
+            notes.append(f"Advisory — degraded components on route: {deg_str}.")
+        if info.get("transaction_watermark"):
+            tx = info["transaction_watermark"]
+            notes.append(f"Transaction watermark: {tx['posted']} posted, {tx['failed']} failed (latest {tx['latest_posted_at']}).")
         if "business_deadline" in info:
             met = info["business_deadline"]["met"]
             notes.append(f"Business deadline {info['business_deadline']['minutes']} min: "
