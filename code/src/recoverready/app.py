@@ -16,10 +16,14 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .backup import Restic
 from .catalog import ARCHIVE, load_catalog, utc
+from .comparison import compare
+from .drills import DRILLS, catalogue, run_drill
 from .engine import PlanInputError, build_plan
 from .exercises import rehearse
 from .fixtures import prepare_state, under
-from .models import DatasetId, DatasetInfo, ExerciseRequest, ExerciseResponse, PlanRequest, RunResponse
+from . import integrations
+from .models import DatasetId, DatasetInfo, DrillRequest, ExerciseRequest, ExerciseResponse, PlanRequest, RunResponse
+from .readiness import portfolio
 from .replay_catalogs import digest, generate_replay_packs
 from .reports import report_html
 from .store import ExerciseBusy, KeyConflict, Store, digest_payload
@@ -230,6 +234,10 @@ def create_app(state_dir: Path | None = None, restic_binary: str | None = None) 
     def home():
         return HTMLResponse((STATIC / "index.html").read_text(encoding="utf-8"))
 
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon():
+        return Response(status_code=204)
+
     @app.get("/assets/{name}", include_in_schema=False)
     def asset(name: str):
         media = {"app.js": "text/javascript", "styles.css": "text/css"}.get(name)
@@ -318,6 +326,52 @@ def create_app(state_dir: Path | None = None, restic_binary: str | None = None) 
     def run_exercises(run_id: str):
         read_run(run_id)
         return [exercise_summary({**item, "run_id": run_id}) for item in ready().store.exercises_for(run_id)]
+
+    @app.post(f"{API}/compare")
+    def compare_strategies(payload: PlanRequest):
+        try:
+            return compare(ready().catalogs[payload.dataset_id], payload)
+        except PlanInputError as exc:
+            error(422, "INVALID_PLAN_INPUT", str(exc))
+
+    @app.get(f"{API}/readiness")
+    def readiness():
+        state = ready()
+        return portfolio(state.catalog, state.store.passed_rehearsals())
+
+    @app.get(f"{API}/drills")
+    def drills():
+        return {"items": catalogue(), "evidence": "SIMULATED_IN_MEMORY"}
+
+    @app.post(f"{API}/drills/{{name}}")
+    def drill(name: str, payload: DrillRequest):
+        if name not in DRILLS:
+            error(404, "DRILL_NOT_FOUND", "This exercise is unavailable.")
+        return run_drill(name, payload.variant)
+
+    @app.get(f"{API}/audit/verify")
+    def audit():
+        return ready().store.verify_audit()
+
+    @app.get(f"{API}/runs/{{run_id}}/runbook")
+    def runbook(run_id: str):
+        return integrations.runbook(read_run(run_id)[0])
+
+    @app.get(f"{API}/mock/cmdb")
+    def mock_cmdb():
+        return {"mock": True, "items": integrations.cmdb(ready().catalog)}
+
+    @app.get(f"{API}/mock/backup-platform")
+    def mock_backup_platform():
+        return {"mock": True, "items": integrations.backup_platform(ready().catalog)}
+
+    @app.get(f"{API}/mock/monitoring")
+    def mock_monitoring():
+        return {"mock": True, "items": integrations.monitoring(ready().catalog)}
+
+    @app.get(f"{API}/mock/tickets/{{run_id}}")
+    def mock_tickets(run_id: str):
+        return {"mock": True, "items": integrations.tickets(read_run(run_id)[0])}
 
     @app.post(f"{API}/exercises", response_model=ExerciseResponse, status_code=202)
     def new_exercise(payload: ExerciseRequest, request: Request, response: Response, tasks: BackgroundTasks):
