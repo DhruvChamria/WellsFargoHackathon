@@ -84,8 +84,15 @@ function seconds(value) {
   return (value / 3600).toLocaleString(undefined, {maximumFractionDigits:1}) + " h";
 }
 
-function badge(status) {
-  return element("span", statusLabels[status] || "Unavailable", "pill " + (status || ""));
+function badge(status, suffix) {
+  return element("span", (statusLabels[status] || "Unavailable") + (suffix ? " " + suffix : ""), "pill " + (status || ""));
+}
+
+// A MET verdict that only holds because the backup chain is assumed (not proven) complete must
+// never read as a plain, unconditional MET -- state the assumption in the headline itself.
+function metLabel(status, chainAssumed) {
+  const label = statusLabels[status] || "Unavailable";
+  return status === "MET" && chainAssumed ? label + " (assuming chain complete)" : label;
 }
 
 function timeStamp(value) {
@@ -316,12 +323,13 @@ function appendStat(parent, title, value, detail) {
 function workloadCard(run, workload) {
   const card = element("article", "", "workload");
   const title = element("div", "", "workload-title");
-  title.append(element("h3", workload.name), badge(workload.status));
+  title.append(element("h3", workload.name),
+    badge(workload.status, workload.status === "MET" && workload.chain_assumed ? "(assuming chain complete)" : ""));
   const stats = element("dl", "", "stats");
   appendStat(stats, "Estimated data loss", seconds(workload.loss_s),
-    "Goal " + seconds(workload.rpo_goal_s) + " · " + (statusLabels[workload.rpo_status] || "Unavailable"));
+    "Goal " + seconds(workload.rpo_goal_s) + " · " + metLabel(workload.rpo_status, workload.chain_assumed));
   appendStat(stats, "Estimated completion", seconds(workload.completion_s),
-    "Goal " + seconds(workload.rto_goal_s) + " · " + (statusLabels[workload.rto_status] || "Unavailable"));
+    "Goal " + seconds(workload.rto_goal_s) + " · " + metLabel(workload.rto_status, workload.chain_assumed));
   appendStat(stats, "Selected recovery point", workload.point_id || "Unavailable",
     workload.point_time ? timeStamp(workload.point_time) : "No approved point and destination");
   card.append(title, stats);
@@ -367,7 +375,10 @@ function renderRun(run, focus = true) {
   const banner = element("div", "", "run-header");
   const message = element("div");
   message.append(element("h3", run.scenario_name), element("p", "Incident " + timeStamp(run.incident_time), "muted"));
-  banner.append(message, badge(run.aggregate_status));
+  const anyChainAssumed = run.workloads.some(item => item.chain_assumed);
+  banner.append(message, badge(
+    run.aggregate_status, run.aggregate_status === "MET" && anyChainAssumed ? "(assuming chain complete)" : "",
+  ));
   root.append(banner);
   if (previous?.scenario_id === run.scenario_id && previous.id !== run.id) {
     const coverageLabel = (coverage) => coverage.blocked > 0

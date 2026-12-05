@@ -47,7 +47,10 @@ engine never sees a raw file. Every run, plus its decisions, exercises and the r
 evidence, is written to SQLite as an append-only audit trail that the API reads back for `/report`
 and `/decisions`. Nothing is hard-coded: a `chain_assumption` toggle (`assumed_complete` default /
 `strict`, switchable from the dashboard) demonstrably changes every organiser scenario's result,
-and every modelling assumption in force is listed in the run's `warnings`. See
+and every modelling assumption in force is listed in the run's `warnings` (shown in both the
+dashboard and the HTML report under "Assumptions"/"Technical appendix") — including the time-model
+constants that drive every timing estimate: 10 s retrieval, 10 s validation, 100 MB/s processing
+(`schedule.py`), none of which are derived from the organiser data or any paper. See
 [`artifacts/arch/architecture.md`](artifacts/arch/architecture.md) for the file-to-box mapping.
 
 ## How to run

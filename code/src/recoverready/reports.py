@@ -8,16 +8,24 @@ def text(value) -> str:
     return escape("Unavailable" if value is None else str(value), quote=True)
 
 
+def met_label(status, chain_assumed) -> str:
+    # A MET verdict that only holds because the backup chain is assumed complete, not proven,
+    # must never be printed as a plain, unconditional MET.
+    return status + " (assuming chain complete)" if status == "MET" and chain_assumed else status
+
+
 def report_html(run: dict, decisions: dict, exercises: list[dict]) -> str:
     workloads = run["workloads"]
     rows = []
     sections = []
     for item in workloads:
         key = item["workload_id"]
+        chain_assumed = item.get("chain_assumed", False)
         rows.append(
             "<tr>" + "".join(f"<td>{text(value)}</td>" for value in (
-                item["name"], item["status"], item["point_id"], item["target_id"], item["loss_s"],
-                item["rpo_status"], item["completion_s"], item["rto_status"], item["bottleneck"],
+                item["name"], met_label(item["status"], chain_assumed), item["point_id"], item["target_id"],
+                item["loss_s"], met_label(item["rpo_status"], chain_assumed), item["completion_s"],
+                met_label(item["rto_status"], chain_assumed), item["bottleneck"],
             )) + "</tr>"
         )
         lines = []
@@ -66,7 +74,9 @@ def report_html(run: dict, decisions: dict, exercises: list[dict]) -> str:
         "1px solid #bac9d4;text-align:left;vertical-align:top}details{margin:1rem 0}pre{overflow-wrap:anywhere;"
         "white-space:pre-wrap}caption{text-align:left;font-weight:700}</style>"
         f"<h1>{text(run['scenario_name'])}</h1><p>Run {text(run['id'])} · Incident {text(run['incident_time'])}</p>"
-        f"<h2>Management summary</h2><p>Overall status <strong>{text(run['aggregate_status'])}</strong>. "
+        f"<h2>Management summary</h2><p>Overall status <strong>"
+        f"{text(met_label(run['aggregate_status'], any(item.get('chain_assumed') for item in workloads)))}"
+        "</strong>. "
         f"{run['coverage']['scheduled']} of {run['coverage']['total']} workloads scheduled"
         + (f" ({run['coverage']['blocked']} blocked: {text(', '.join(run['coverage']['blocked_workload_ids']))})."
            if run['coverage']['blocked'] else ".")

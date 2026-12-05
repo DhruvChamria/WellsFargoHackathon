@@ -66,9 +66,10 @@
 
   <!-- Data adapter -->
   <rect x="60" y="470" width="280" height="80" rx="8" fill="#eef5ea" stroke="#2e5c2e" stroke-width="1.5"/>
-  <text x="200" y="498" font-size="14" font-weight="700" text-anchor="middle" fill="#234a23">Data adapter</text>
-  <text x="200" y="516" font-size="12" text-anchor="middle" fill="#234a23">organiser data.zip (read-only CSV/JSON)</text>
-  <text x="200" y="532" font-size="12" text-anchor="middle" fill="#234a23">+ our synthetic overlay-v1.json</text>
+  <text x="200" y="496" font-size="14" font-weight="700" text-anchor="middle" fill="#234a23">Data adapter (catalog.py)</text>
+  <text x="200" y="514" font-size="12" text-anchor="middle" fill="#234a23">organiser data.zip (read-only CSV/JSON)</text>
+  <text x="200" y="530" font-size="12" text-anchor="middle" fill="#234a23">+ overlay-v1.json + synthetic generator</text>
+  <text x="200" y="545" font-size="12" text-anchor="middle" fill="#234a23">(fixtures.py: seeded, repeatable)</text>
 
   <!-- arrow data adapter -> engine -->
   <line x1="200" y1="470" x2="260" y2="442" stroke="#2e5c2e" stroke-width="2" marker-end="url(#arrow)"/>

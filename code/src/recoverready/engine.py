@@ -6,7 +6,7 @@ from math import ceil
 
 from .catalog import GB, Catalog, number, utc
 from .models import PhaseTimes, PlanRequest, Point, PointDecision, Scenario, Target, TargetDecision, WorkloadResult
-from .schedule import Calendar, Reservation, cycle_paths
+from .schedule import PROCESSING_BYTES_PER_SECOND, RETRIEVAL_SECONDS, VALIDATION_SECONDS, Calendar, Reservation, cycle_paths
 
 MODEL_VERSION = "recovery-model-1"
 SEVERITY = {"MET": 0, "AT_RISK": 1, "FAILED": 2, "BLOCKED": 3}
@@ -361,6 +361,9 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
         "Security-first selection: among eligible points, verified/clean evidence is preferred over recency; "
         "a point kept only because unknown evidence was not mandatory here is flagged evidence_conditional.",
         "One exclusive transfer lane per endpoint. RTO upper sensitivity is 125% of nominal.",
+        f"Time model constants (not derived from any paper or the organiser data): retrieval "
+        f"{RETRIEVAL_SECONDS} s, validation {VALIDATION_SECONDS} s, processing "
+        f"{PROCESSING_BYTES_PER_SECOND // 1_000_000} MB/s.",
     ]
     effective_inputs = {
         "request": request.model_dump(mode="json"), "requested": sorted(requested),

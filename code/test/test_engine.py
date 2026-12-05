@@ -265,6 +265,28 @@ def test_report_states_coverage_for_a_partial_schedule(catalog):
     assert "estimated time below covers only the scheduled workloads" in html
 
 
+def test_time_model_constants_are_listed_as_assumptions(catalog):
+    """RTO/RPO estimates depend on three constants not derived from the organiser data or any
+    paper (retrieval, validation, processing rate); they must be stated, not hidden."""
+    warnings = plan(catalog, "FX-DELETION").public["warnings"]
+    assert any("retrieval" in w and "validation" in w and "processing" in w for w in warnings)
+
+
+def test_met_headline_states_the_chain_assumption_everywhere(catalog):
+    """A MET verdict that only holds because the backup chain is assumed complete (real archive
+    data, no proven lineage) must never be printed as a plain, unconditional MET -- in the API
+    field it stays the pure enum for consumers, but every rendered headline must say so."""
+    from recoverready.reports import report_html
+
+    workload = plan(catalog, "SCN002", workload_ids=["WL005"]).public["workloads"][0]
+    assert workload["status"] == "MET" and workload["chain_assumed"] is True
+
+    computed = plan(catalog, "SCN002", workload_ids=["WL005"])
+    html = report_html(computed.public, computed.decisions, [])
+    assert "MET (assuming chain complete)" in html
+    assert html.count("MET</strong>") == 0  # the headline is never a bare MET
+
+
 def test_scn005_point_withdrawal_shows_the_cost_of_a_safer_choice(catalog):
     """Real archive demo mechanic (codex-dhruv, issue #1): withdrawing the incident-instant point
     on WL001/SCN005 forces the next verified/clean point, and RPO loss jumps by exactly the age
