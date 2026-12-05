@@ -32,6 +32,21 @@ CREATE TABLE IF NOT EXISTS scheduled_backups(
     policy_id TEXT NOT NULL, window INTEGER NOT NULL, retain_until INTEGER NOT NULL,
     proof_json TEXT NOT NULL, PRIMARY KEY(policy_id,window)
 );
+CREATE TRIGGER IF NOT EXISTS exercise_finish_needs_evidence BEFORE UPDATE ON exercises
+WHEN NEW.status <> 'RUNNING' AND (NEW.finished_at IS NULL OR NEW.evidence_json IS NULL)
+BEGIN SELECT RAISE(ABORT, 'a finished exercise needs a finish time and evidence'); END;
+CREATE TRIGGER IF NOT EXISTS exercise_insert_needs_evidence BEFORE INSERT ON exercises
+WHEN NEW.status <> 'RUNNING' AND (NEW.finished_at IS NULL OR NEW.evidence_json IS NULL)
+BEGIN SELECT RAISE(ABORT, 'a finished exercise needs a finish time and evidence'); END;
+CREATE TABLE IF NOT EXISTS audit(
+    seq INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL CHECK (kind IN ('run','exercise')),
+    ref TEXT NOT NULL, digest TEXT NOT NULL CHECK (length(digest)=64),
+    previous TEXT NOT NULL, hash TEXT NOT NULL CHECK (length(hash)=64)
+);
+CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit
+BEGIN SELECT RAISE(ABORT, 'the audit chain is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit
+BEGIN SELECT RAISE(ABORT, 'the audit chain is append-only'); END;
 PRAGMA user_version=2;
 """
 
@@ -50,6 +65,20 @@ def stable_json(value) -> str:
 
 def digest_payload(value) -> str:
     return sha256(stable_json(value).encode("utf-8")).hexdigest()
+
+
+def chain_hash(previous: str, kind: str, ref: str, digest: str) -> str:
+    return sha256("|".join((previous, kind, ref, digest)).encode("utf-8")).hexdigest()
+
+
+def append_audit(connection, kind: str, ref: str, content: str) -> None:
+    row = connection.execute("SELECT hash FROM audit ORDER BY seq DESC LIMIT 1").fetchone()
+    previous = row["hash"] if row else "0" * 64
+    digest = sha256(content.encode("utf-8")).hexdigest()
+    connection.execute(
+        "INSERT INTO audit(kind,ref,digest,previous,hash) VALUES (?,?,?,?,?)",
+        (kind, ref, digest, previous, chain_hash(previous, kind, ref, digest)),
+    )
 
 
 class Store:
@@ -122,6 +151,7 @@ class Store:
                 stable_json(computed.decisions), run["created_at"],
             ))
             self.remember(connection, "run", key, digest, run["id"])
+            append_audit(connection, "run", run["id"], stable_json(run))
         return run["id"], True
 
     def run(self, run_id):
@@ -148,11 +178,36 @@ class Store:
 
     def finish(self, exercise_id, evidence):
         with self.transaction() as connection:
-            connection.execute(
+            changed = connection.execute(
                 """UPDATE exercises SET status=?,finished_at=?,evidence_json=?
                    WHERE id=? AND status='RUNNING'""",
                 (evidence["status"], evidence["finished_at"], stable_json(evidence), exercise_id),
-            )
+            ).rowcount
+            if changed:
+                append_audit(connection, "exercise", exercise_id, stable_json(evidence))
+
+    def verify_audit(self) -> dict:
+        """Recompute the chain and compare each entry with the stored record. Tamper-evident, not tamper-proof."""
+        with closing(self.connect()) as connection:
+            previous, problems, count = "0" * 64, [], 0
+            for row in connection.execute("SELECT * FROM audit ORDER BY seq"):
+                count += 1
+                if row["previous"] != previous or row["hash"] != chain_hash(
+                        row["previous"], row["kind"], row["ref"], row["digest"]):
+                    problems.append({"seq": row["seq"], "problem": "chain broken"})
+                query = ("SELECT result_json FROM runs WHERE id=?" if row["kind"] == "run"
+                         else "SELECT evidence_json FROM exercises WHERE id=?")
+                stored = connection.execute(query, (row["ref"],)).fetchone()
+                if stored is None or sha256(stored[0].encode("utf-8")).hexdigest() != row["digest"]:
+                    problems.append({"seq": row["seq"], "problem": "record changed or missing"})
+                previous = row["hash"]
+        return {"entries": count, "intact": not problems, "problems": problems[:20], "head": previous}
+
+    def passed_rehearsals(self) -> dict[str, str]:
+        with closing(self.connect()) as connection:
+            return dict(connection.execute(
+                "SELECT workload_id, MAX(finished_at) FROM exercises WHERE status='PASSED' GROUP BY workload_id",
+            ).fetchall())
 
     def exercise(self, exercise_id):
         with closing(self.connect()) as connection:
