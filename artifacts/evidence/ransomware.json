@@ -1,0 +1,3495 @@
+{
+  "plan": {
+    "id": "78888911-e0e1-4e9d-b86b-fbde9bd577be",
+    "catalog_version": "0a1515ee81f0e0b746ade1a48dc21c3adf44d4dfd928121c900ce1f41efd5e1a",
+    "model_version": "recovery-model-1",
+    "scenario_id": "SCN001",
+    "scenario_name": "Ransomware Attack",
+    "incident_time": "2026-11-25T18:03:40Z",
+    "created_at": "2026-12-05T16:18:33.598100Z",
+    "effective_inputs": {
+      "affected": [
+        "WL001",
+        "WL002",
+        "WL003",
+        "WL008",
+        "WL009",
+        "WL020"
+      ],
+      "compromise_time": "2026-11-25T06:03:40Z",
+      "request": {
+        "chain_assumption": "strict",
+        "dataset_id": "organizer",
+        "overrides": {
+          "points": {},
+          "targets": {},
+          "workloads": {}
+        },
+        "scenario_id": "SCN001",
+        "workload_ids": [
+          "WL001",
+          "WL002",
+          "WL003",
+          "WL008",
+          "WL009",
+          "WL020"
+        ]
+      },
+      "requested": [
+        "WL001",
+        "WL002",
+        "WL003",
+        "WL008",
+        "WL009",
+        "WL020"
+      ],
+      "required_target_type": "Isolated Vault",
+      "targets": {
+        "FX-BACKUP": {
+          "available_bytes": 1000000000,
+          "bandwidth_mbps": 100,
+          "credential_available": true,
+          "host_available_bytes": null,
+          "network_available": true,
+          "slots": 2
+        },
+        "FX-VAULT": {
+          "available_bytes": 1000000000,
+          "bandwidth_mbps": 100,
+          "credential_available": true,
+          "host_available_bytes": null,
+          "network_available": true,
+          "slots": 2
+        },
+        "TGT001": {
+          "available_bytes": 28000000000000,
+          "bandwidth_mbps": 1000,
+          "credential_available": true,
+          "host_available_bytes": null,
+          "network_available": true,
+          "slots": 5
+        },
+        "TGT002": {
+          "available_bytes": 60000000000000,
+          "bandwidth_mbps": 500,
+          "credential_available": true,
+          "host_available_bytes": null,
+          "network_available": true,
+          "slots": 3
+        },
+        "TGT003": {
+          "available_bytes": 100000000000000,
+          "bandwidth_mbps": 800,
+          "credential_available": true,
+          "host_available_bytes": null,
+          "network_available": true,
+          "slots": 4
+        },
+        "TGT004": {
+          "available_bytes": 60000000000000,
+          "bandwidth_mbps": 300,
+          "credential_available": true,
+          "host_available_bytes": null,
+          "network_available": true,
+          "slots": 2
+        }
+      },
+      "unavailable": [],
+      "unavailable_regions": [],
+      "unavailable_targets": []
+    },
+    "aggregate_status": "BLOCKED",
+    "warnings": [
+      "Catalog estimates use modeled staging compatibility and runbook checks.",
+      "Archive incremental ancestry is unverified. chain_assumption=\"strict\": points lacking a proven full-chain ancestor are rejected (CHAIN_UNPROVEN).",
+      "Fixture snapshots are explicitly complete regardless of chain_assumption.",
+      "Security-first selection: among eligible points, verified/clean evidence is preferred over recency; a point kept only because unknown evidence was not mandatory here is flagged evidence_conditional.",
+      "One exclusive transfer lane per endpoint. RTO upper sensitivity is 125% of nominal.",
+      "Time model constants (not derived from any paper or the organiser data): retrieval 10 s, validation 10 s, processing 100 MB/s."
+    ],
+    "workloads": [
+      {
+        "workload_id": "WL001",
+        "name": "Core Banking Database",
+        "status": "BLOCKED",
+        "rpo_goal_s": 900,
+        "rto_goal_s": 3600,
+        "rpo_status": null,
+        "rto_status": null,
+        "loss_s": null,
+        "completion_s": null,
+        "upper_completion_s": null,
+        "point_id": null,
+        "point_time": null,
+        "source_id": null,
+        "target_id": null,
+        "start_s": null,
+        "phases": null,
+        "recovered_bytes": 0,
+        "transfer_bytes": 0,
+        "bandwidth_mbps": null,
+        "wave": 2,
+        "concurrent_jobs": 0,
+        "target_reserved_bytes": 0,
+        "bottleneck": null,
+        "fixture": null,
+        "fixture_version": null,
+        "exercise_eligible": false,
+        "chain_assumed": false,
+        "evidence_conditional": false,
+        "reasons": [
+          "DEPENDENCY_BLOCKED"
+        ],
+        "actions": [
+          "Restore or unblock the prerequisite before scheduling its consumer.",
+          "Blocked prerequisite: WL003, WL009"
+        ],
+        "decisions": [],
+        "decision_count": 0,
+        "failed_jobs": [
+          {
+            "ended": "2026-11-04T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00022",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-10-26T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB00031",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-10-19T18:03:40Z",
+            "error_code": "NETWORK_ERROR",
+            "job_id": "JOB00038",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-10-16T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB00041",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-10-07T18:03:40Z",
+            "error_code": "NETWORK_ERROR",
+            "job_id": "JOB00050",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-10-06T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB00051",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-10-01T18:03:40Z",
+            "error_code": "NETWORK_ERROR",
+            "job_id": "JOB00056",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-09-18T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00069",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-08-21T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00097",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-08-13T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB00105",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-08-07T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB00111",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-07-29T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00120",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-07-26T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB00123",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-07-16T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00133",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-07-10T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00139",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-07-01T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00148",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-06-29T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00150",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-06-26T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00153",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-06-21T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00158",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-06-07T18:03:40Z",
+            "error_code": "NETWORK_ERROR",
+            "job_id": "JOB00172",
+            "status": "FAILED"
+          }
+        ],
+        "impact": {
+          "owner_role": "Database operations",
+          "rto_overrun_s": null,
+          "sensitivity_overrun_s": null,
+          "blocked_in_run": [
+            "WL020"
+          ],
+          "potential_downstream": [
+            "WL011"
+          ],
+          "customer_journey": "Mobile Banking sign-in and balance lookup (synthetic)",
+          "next_action": "Restore or unblock the prerequisite before scheduling its consumer."
+        },
+        "host_shortfalls": []
+      },
+      {
+        "workload_id": "WL002",
+        "name": "Customer CRM",
+        "status": "BLOCKED",
+        "rpo_goal_s": 1800,
+        "rto_goal_s": 7200,
+        "rpo_status": null,
+        "rto_status": null,
+        "loss_s": null,
+        "completion_s": null,
+        "upper_completion_s": null,
+        "point_id": null,
+        "point_time": null,
+        "source_id": null,
+        "target_id": null,
+        "start_s": null,
+        "phases": null,
+        "recovered_bytes": 0,
+        "transfer_bytes": 0,
+        "bandwidth_mbps": null,
+        "wave": 2,
+        "concurrent_jobs": 0,
+        "target_reserved_bytes": 0,
+        "bottleneck": null,
+        "fixture": null,
+        "fixture_version": null,
+        "exercise_eligible": false,
+        "chain_assumed": false,
+        "evidence_conditional": false,
+        "reasons": [
+          "DEPENDENCY_BLOCKED"
+        ],
+        "actions": [
+          "Restore or unblock the prerequisite before scheduling its consumer.",
+          "Blocked prerequisite: WL009"
+        ],
+        "decisions": [],
+        "decision_count": 0,
+        "failed_jobs": [
+          {
+            "ended": "2026-11-25T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00181",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-10-30T18:03:40Z",
+            "error_code": "NETWORK_ERROR",
+            "job_id": "JOB00207",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-10-24T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00213",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-10-21T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB00216",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-10-20T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00217",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-10-05T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00232",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-09-25T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00242",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-09-22T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB00245",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-09-06T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00261",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-09-05T18:03:40Z",
+            "error_code": "NETWORK_ERROR",
+            "job_id": "JOB00262",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-08-20T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00278",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-08-09T18:03:40Z",
+            "error_code": "NETWORK_ERROR",
+            "job_id": "JOB00289",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-08-08T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00290",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-08-06T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00292",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-07-26T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00303",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-07-21T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00308",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-07-08T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00321",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-07-04T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00325",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-06-26T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00333",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-06-16T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB00343",
+            "status": "FAILED"
+          }
+        ],
+        "impact": {
+          "owner_role": "Database operations",
+          "rto_overrun_s": null,
+          "sensitivity_overrun_s": null,
+          "blocked_in_run": [],
+          "potential_downstream": [],
+          "customer_journey": null,
+          "next_action": "Restore or unblock the prerequisite before scheduling its consumer."
+        },
+        "host_shortfalls": []
+      },
+      {
+        "workload_id": "WL003",
+        "name": "Payment Gateway",
+        "status": "BLOCKED",
+        "rpo_goal_s": 300,
+        "rto_goal_s": 1800,
+        "rpo_status": null,
+        "rto_status": null,
+        "loss_s": null,
+        "completion_s": null,
+        "upper_completion_s": null,
+        "point_id": null,
+        "point_time": null,
+        "source_id": null,
+        "target_id": null,
+        "start_s": null,
+        "phases": null,
+        "recovered_bytes": 0,
+        "transfer_bytes": 0,
+        "bandwidth_mbps": null,
+        "wave": 1,
+        "concurrent_jobs": 0,
+        "target_reserved_bytes": 0,
+        "bottleneck": null,
+        "fixture": null,
+        "fixture_version": null,
+        "exercise_eligible": false,
+        "chain_assumed": false,
+        "evidence_conditional": false,
+        "reasons": [
+          "EXPIRED",
+          "INTEGRITY_FAILED",
+          "INTEGRITY_UNKNOWN",
+          "SCAN_SUSPICIOUS",
+          "SCAN_UNKNOWN",
+          "AFTER_COMPROMISE",
+          "IMMUTABILITY_REQUIRED",
+          "COPY_ISOLATION_REQUIRED",
+          "CHAIN_UNPROVEN"
+        ],
+        "actions": [
+          "Verify retention or produce a new approved recovery copy.",
+          "Verify an earlier intact copy.",
+          "Obtain a completed integrity check for an eligible copy.",
+          "Send the copy for security review and test a known clean predecessor.",
+          "Obtain a clean scan before approving the point.",
+          "Use a verified copy taken before the compromise window.",
+          "Verify an immutable copy or provision an approved immutable vault.",
+          "Locate a confirmed isolated copy.",
+          "Inventory a verified full ancestor and contiguous clean segments."
+        ],
+        "decisions": [
+          {
+            "point_id": "RP00320",
+            "created": "2026-11-25T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 34540000000,
+            "reasons": [
+              "INTEGRITY_FAILED",
+              "AFTER_COMPROMISE",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00321",
+            "created": "2026-11-23T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 104810000000,
+            "reasons": [
+              "SCAN_UNKNOWN",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00322",
+            "created": "2026-11-22T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 75510000000,
+            "reasons": [
+              "INTEGRITY_UNKNOWN",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00323",
+            "created": "2026-11-21T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 102520000000,
+            "reasons": [
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00324",
+            "created": "2026-11-20T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 31960000000,
+            "reasons": [
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00325",
+            "created": "2026-11-19T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 73780000000,
+            "reasons": [
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00326",
+            "created": "2026-11-18T18:03:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 42310000000,
+            "reasons": [
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00327",
+            "created": "2026-11-16T18:03:40Z",
+            "source_id": "TGT002",
+            "stored_bytes": 25850000000,
+            "reasons": [
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00328",
+            "created": "2026-11-15T18:03:40Z",
+            "source_id": "TGT002",
+            "stored_bytes": 58020000000,
+            "reasons": [
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00329",
+            "created": "2026-11-14T18:03:40Z",
+            "source_id": "TGT001",
+            "stored_bytes": 120790000000,
+            "reasons": [
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00330",
+            "created": "2026-11-13T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 101270000000,
+            "reasons": [
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00331",
+            "created": "2026-11-12T18:03:40Z",
+            "source_id": "TGT001",
+            "stored_bytes": 48030000000,
+            "reasons": [
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00332",
+            "created": "2026-11-10T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 76580000000,
+            "reasons": [
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00333",
+            "created": "2026-11-09T18:03:40Z",
+            "source_id": "TGT001",
+            "stored_bytes": 62530000000,
+            "reasons": [
+              "SCAN_UNKNOWN",
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00334",
+            "created": "2026-11-08T18:03:40Z",
+            "source_id": "TGT002",
+            "stored_bytes": 92520000000,
+            "reasons": [
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00335",
+            "created": "2026-11-07T18:03:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 74060000000,
+            "reasons": [
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00336",
+            "created": "2026-11-06T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 85300000000,
+            "reasons": [
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00337",
+            "created": "2026-11-05T18:03:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 82910000000,
+            "reasons": [
+              "INTEGRITY_UNKNOWN",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00338",
+            "created": "2026-11-04T18:03:40Z",
+            "source_id": "TGT001",
+            "stored_bytes": 41240000000,
+            "reasons": [
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00339",
+            "created": "2026-11-03T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 30170000000,
+            "reasons": [
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          }
+        ],
+        "decision_count": 159,
+        "failed_jobs": [
+          {
+            "ended": "2026-11-24T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00362",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-11-17T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00369",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-11-11T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00375",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-10-22T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00395",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-10-15T18:03:40Z",
+            "error_code": "NETWORK_ERROR",
+            "job_id": "JOB00402",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-10-07T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00410",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-10-06T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00411",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-09-26T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00421",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-09-13T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00434",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-09-11T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00436",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-08-28T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB00450",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-08-18T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB00460",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-08-13T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00465",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-07-28T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00481",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-07-12T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00497",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-07-11T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00498",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-07-05T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00504",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-06-27T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00512",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-06-22T18:03:40Z",
+            "error_code": "NETWORK_ERROR",
+            "job_id": "JOB00517",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-06-11T18:03:40Z",
+            "error_code": "NETWORK_ERROR",
+            "job_id": "JOB00528",
+            "status": "FAILED"
+          }
+        ],
+        "impact": {
+          "owner_role": "Cyber recovery lead",
+          "rto_overrun_s": null,
+          "sensitivity_overrun_s": null,
+          "blocked_in_run": [
+            "WL001",
+            "WL020"
+          ],
+          "potential_downstream": [
+            "WL011"
+          ],
+          "customer_journey": "Mobile Banking sign-in and balance lookup (synthetic)",
+          "next_action": "Use a verified copy taken before the compromise window."
+        },
+        "host_shortfalls": []
+      },
+      {
+        "workload_id": "WL008",
+        "name": "Web Portal",
+        "status": "BLOCKED",
+        "rpo_goal_s": 3600,
+        "rto_goal_s": 14400,
+        "rpo_status": null,
+        "rto_status": null,
+        "loss_s": null,
+        "completion_s": null,
+        "upper_completion_s": null,
+        "point_id": null,
+        "point_time": null,
+        "source_id": null,
+        "target_id": null,
+        "start_s": null,
+        "phases": null,
+        "recovered_bytes": 0,
+        "transfer_bytes": 0,
+        "bandwidth_mbps": null,
+        "wave": 1,
+        "concurrent_jobs": 0,
+        "target_reserved_bytes": 0,
+        "bottleneck": null,
+        "fixture": null,
+        "fixture_version": null,
+        "exercise_eligible": false,
+        "chain_assumed": false,
+        "evidence_conditional": false,
+        "reasons": [
+          "EXPIRED",
+          "INTEGRITY_UNKNOWN",
+          "SCAN_UNKNOWN",
+          "AFTER_COMPROMISE",
+          "IMMUTABILITY_REQUIRED",
+          "COPY_ISOLATION_REQUIRED",
+          "CHAIN_UNPROVEN"
+        ],
+        "actions": [
+          "Verify retention or produce a new approved recovery copy.",
+          "Obtain a completed integrity check for an eligible copy.",
+          "Obtain a clean scan before approving the point.",
+          "Use a verified copy taken before the compromise window.",
+          "Verify an immutable copy or provision an approved immutable vault.",
+          "Locate a confirmed isolated copy.",
+          "Inventory a verified full ancestor and contiguous clean segments."
+        ],
+        "decisions": [
+          {
+            "point_id": "RP00712",
+            "created": "2026-11-25T18:03:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 18170000000,
+            "reasons": [
+              "INTEGRITY_UNKNOWN",
+              "AFTER_COMPROMISE",
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00713",
+            "created": "2026-11-18T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 33980000000,
+            "reasons": [
+              "INTEGRITY_UNKNOWN",
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00714",
+            "created": "2026-11-11T18:03:40Z",
+            "source_id": "TGT001",
+            "stored_bytes": 30270000000,
+            "reasons": [
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00715",
+            "created": "2026-11-04T18:03:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 8530000000,
+            "reasons": [
+              "SCAN_UNKNOWN",
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00716",
+            "created": "2026-10-21T18:03:40Z",
+            "source_id": "TGT002",
+            "stored_bytes": 28140000000,
+            "reasons": [
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00717",
+            "created": "2026-10-14T18:03:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 48830000000,
+            "reasons": [
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00718",
+            "created": "2026-10-07T18:03:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 27940000000,
+            "reasons": [
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00719",
+            "created": "2026-09-30T18:03:40Z",
+            "source_id": "TGT001",
+            "stored_bytes": 50280000000,
+            "reasons": [
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00720",
+            "created": "2026-09-23T18:03:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 58300000000,
+            "reasons": [
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00721",
+            "created": "2026-09-16T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 9510000000,
+            "reasons": [
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00722",
+            "created": "2026-09-02T18:03:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 10040000000,
+            "reasons": [
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00723",
+            "created": "2026-08-26T18:03:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 18090000000,
+            "reasons": [
+              "EXPIRED",
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00724",
+            "created": "2026-08-19T18:03:40Z",
+            "source_id": "TGT001",
+            "stored_bytes": 16160000000,
+            "reasons": [
+              "EXPIRED",
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00725",
+            "created": "2026-08-12T18:03:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 26770000000,
+            "reasons": [
+              "EXPIRED",
+              "SCAN_UNKNOWN",
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00726",
+            "created": "2026-08-05T18:03:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 24630000000,
+            "reasons": [
+              "EXPIRED",
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00727",
+            "created": "2026-07-22T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 29060000000,
+            "reasons": [
+              "EXPIRED",
+              "IMMUTABILITY_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00728",
+            "created": "2026-07-08T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 12610000000,
+            "reasons": [
+              "EXPIRED",
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00729",
+            "created": "2026-07-01T18:03:40Z",
+            "source_id": "TGT002",
+            "stored_bytes": 59610000000,
+            "reasons": [
+              "EXPIRED",
+              "INTEGRITY_UNKNOWN",
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00730",
+            "created": "2026-06-24T18:03:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 57950000000,
+            "reasons": [
+              "EXPIRED",
+              "SCAN_UNKNOWN",
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00731",
+            "created": "2026-06-17T18:03:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 33640000000,
+            "reasons": [
+              "EXPIRED",
+              "SCAN_UNKNOWN",
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          }
+        ],
+        "decision_count": 21,
+        "failed_jobs": [
+          {
+            "ended": "2026-10-28T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00800",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-09-09T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB00807",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-07-29T18:03:40Z",
+            "error_code": "NETWORK_ERROR",
+            "job_id": "JOB00813",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-07-15T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00815",
+            "status": "WARNING"
+          }
+        ],
+        "impact": {
+          "owner_role": "Cyber recovery lead",
+          "rto_overrun_s": null,
+          "sensitivity_overrun_s": null,
+          "blocked_in_run": [],
+          "potential_downstream": [],
+          "customer_journey": null,
+          "next_action": "Use a verified copy taken before the compromise window."
+        },
+        "host_shortfalls": []
+      },
+      {
+        "workload_id": "WL009",
+        "name": "Identity Services",
+        "status": "BLOCKED",
+        "rpo_goal_s": 900,
+        "rto_goal_s": 3600,
+        "rpo_status": null,
+        "rto_status": null,
+        "loss_s": null,
+        "completion_s": null,
+        "upper_completion_s": null,
+        "point_id": null,
+        "point_time": null,
+        "source_id": null,
+        "target_id": null,
+        "start_s": null,
+        "phases": null,
+        "recovered_bytes": 0,
+        "transfer_bytes": 0,
+        "bandwidth_mbps": null,
+        "wave": 1,
+        "concurrent_jobs": 0,
+        "target_reserved_bytes": 0,
+        "bottleneck": null,
+        "fixture": null,
+        "fixture_version": null,
+        "exercise_eligible": false,
+        "chain_assumed": false,
+        "evidence_conditional": false,
+        "reasons": [
+          "EXPIRED",
+          "INTEGRITY_FAILED",
+          "INTEGRITY_UNKNOWN",
+          "SCAN_SUSPICIOUS",
+          "SCAN_UNKNOWN",
+          "AFTER_COMPROMISE",
+          "IMMUTABILITY_REQUIRED",
+          "COPY_ISOLATION_REQUIRED",
+          "CHAIN_UNPROVEN"
+        ],
+        "actions": [
+          "Verify retention or produce a new approved recovery copy.",
+          "Verify an earlier intact copy.",
+          "Obtain a completed integrity check for an eligible copy.",
+          "Send the copy for security review and test a known clean predecessor.",
+          "Obtain a clean scan before approving the point.",
+          "Use a verified copy taken before the compromise window.",
+          "Verify an immutable copy or provision an approved immutable vault.",
+          "Locate a confirmed isolated copy.",
+          "Inventory a verified full ancestor and contiguous clean segments."
+        ],
+        "decisions": [
+          {
+            "point_id": "RP00733",
+            "created": "2026-11-25T18:03:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 6840000000,
+            "reasons": [
+              "AFTER_COMPROMISE",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00734",
+            "created": "2026-11-24T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 22580000000,
+            "reasons": [
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00735",
+            "created": "2026-11-23T18:03:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 18870000000,
+            "reasons": [
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00736",
+            "created": "2026-11-22T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 27990000000,
+            "reasons": [
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00737",
+            "created": "2026-11-21T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 10310000000,
+            "reasons": [
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00738",
+            "created": "2026-11-20T18:03:40Z",
+            "source_id": "TGT001",
+            "stored_bytes": 25780000000,
+            "reasons": [
+              "SCAN_UNKNOWN",
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00739",
+            "created": "2026-11-19T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 26310000000,
+            "reasons": [
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00740",
+            "created": "2026-11-18T18:03:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 26990000000,
+            "reasons": [
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00741",
+            "created": "2026-11-16T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 24680000000,
+            "reasons": [
+              "SCAN_UNKNOWN",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00742",
+            "created": "2026-11-14T18:03:40Z",
+            "source_id": "TGT001",
+            "stored_bytes": 36800000000,
+            "reasons": [
+              "INTEGRITY_UNKNOWN",
+              "SCAN_UNKNOWN",
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00743",
+            "created": "2026-11-13T18:03:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 17510000000,
+            "reasons": [
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00744",
+            "created": "2026-11-12T18:03:40Z",
+            "source_id": "TGT002",
+            "stored_bytes": 20170000000,
+            "reasons": [
+              "SCAN_UNKNOWN",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00745",
+            "created": "2026-11-11T18:03:40Z",
+            "source_id": "TGT002",
+            "stored_bytes": 37420000000,
+            "reasons": [
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00746",
+            "created": "2026-11-10T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 20560000000,
+            "reasons": [
+              "INTEGRITY_FAILED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00747",
+            "created": "2026-11-09T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 33990000000,
+            "reasons": [
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00748",
+            "created": "2026-11-08T18:03:40Z",
+            "source_id": "TGT004",
+            "stored_bytes": 11950000000,
+            "reasons": [
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00749",
+            "created": "2026-11-07T18:03:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 13390000000,
+            "reasons": [
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00750",
+            "created": "2026-11-06T18:03:40Z",
+            "source_id": "TGT001",
+            "stored_bytes": 20390000000,
+            "reasons": [
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00751",
+            "created": "2026-11-05T18:03:40Z",
+            "source_id": "TGT001",
+            "stored_bytes": 21770000000,
+            "reasons": [
+              "IMMUTABILITY_REQUIRED",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "RP00752",
+            "created": "2026-11-04T18:03:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 22290000000,
+            "reasons": [
+              "SCAN_UNKNOWN",
+              "COPY_ISOLATION_REQUIRED",
+              "CHAIN_UNPROVEN"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED",
+                  "IMMUTABILITY_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "TYPE_MISMATCH",
+                  "ISOLATION_REQUIRED"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": []
+              }
+            ]
+          }
+        ],
+        "decision_count": 160,
+        "failed_jobs": [
+          {
+            "ended": "2026-11-17T18:03:40Z",
+            "error_code": "NETWORK_ERROR",
+            "job_id": "JOB00829",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-11-15T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00831",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-10-28T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00849",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-10-17T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00860",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-10-15T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB00862",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-10-10T18:03:40Z",
+            "error_code": "NETWORK_ERROR",
+            "job_id": "JOB00867",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-10-07T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB00870",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-09-28T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00879",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-09-26T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00881",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-08-25T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB00913",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-08-13T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00925",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-08-08T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB00930",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-07-14T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00955",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-07-11T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00958",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-07-08T18:03:40Z",
+            "error_code": "NETWORK_ERROR",
+            "job_id": "JOB00961",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-07-04T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB00965",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-06-21T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB00978",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-06-18T18:03:40Z",
+            "error_code": "NETWORK_ERROR",
+            "job_id": "JOB00981",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-06-16T18:03:40Z",
+            "error_code": "NETWORK_ERROR",
+            "job_id": "JOB00983",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-05-31T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB00999",
+            "status": "FAILED"
+          }
+        ],
+        "impact": {
+          "owner_role": "Cyber recovery lead",
+          "rto_overrun_s": null,
+          "sensitivity_overrun_s": null,
+          "blocked_in_run": [
+            "WL001",
+            "WL002",
+            "WL020"
+          ],
+          "potential_downstream": [
+            "WL004",
+            "WL011",
+            "WL016",
+            "WL017",
+            "WL018"
+          ],
+          "customer_journey": "Mobile Banking sign-in and balance lookup (synthetic)",
+          "next_action": "Use a verified copy taken before the compromise window."
+        },
+        "host_shortfalls": []
+      },
+      {
+        "workload_id": "WL020",
+        "name": "Mobile Banking",
+        "status": "BLOCKED",
+        "rpo_goal_s": 900,
+        "rto_goal_s": 3600,
+        "rpo_status": null,
+        "rto_status": null,
+        "loss_s": null,
+        "completion_s": null,
+        "upper_completion_s": null,
+        "point_id": null,
+        "point_time": null,
+        "source_id": null,
+        "target_id": null,
+        "start_s": null,
+        "phases": null,
+        "recovered_bytes": 0,
+        "transfer_bytes": 0,
+        "bandwidth_mbps": null,
+        "wave": 3,
+        "concurrent_jobs": 0,
+        "target_reserved_bytes": 0,
+        "bottleneck": null,
+        "fixture": null,
+        "fixture_version": null,
+        "exercise_eligible": false,
+        "chain_assumed": false,
+        "evidence_conditional": false,
+        "reasons": [
+          "DEPENDENCY_BLOCKED"
+        ],
+        "actions": [
+          "Restore or unblock the prerequisite before scheduling its consumer.",
+          "Blocked prerequisite: WL001, WL009"
+        ],
+        "decisions": [],
+        "decision_count": 0,
+        "failed_jobs": [
+          {
+            "ended": "2026-11-11T18:03:40Z",
+            "error_code": "NETWORK_ERROR",
+            "job_id": "JOB01518",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-11-05T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB01524",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-10-27T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB01533",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-09-28T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB01562",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-09-25T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB01565",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-09-24T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB01566",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-09-18T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB01572",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-09-10T18:03:40Z",
+            "error_code": "NETWORK_ERROR",
+            "job_id": "JOB01580",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-09-04T18:03:40Z",
+            "error_code": "NETWORK_ERROR",
+            "job_id": "JOB01586",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-09-02T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB01588",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-08-21T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB01600",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-08-17T18:03:40Z",
+            "error_code": "NETWORK_ERROR",
+            "job_id": "JOB01604",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-08-01T18:03:40Z",
+            "error_code": "NETWORK_ERROR",
+            "job_id": "JOB01620",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-07-18T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB01634",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-07-17T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB01635",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-07-05T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB01647",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-06-25T18:03:40Z",
+            "error_code": null,
+            "job_id": "JOB01657",
+            "status": "WARNING"
+          },
+          {
+            "ended": "2026-06-17T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB01665",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-06-14T18:03:40Z",
+            "error_code": "TIMEOUT",
+            "job_id": "JOB01668",
+            "status": "FAILED"
+          },
+          {
+            "ended": "2026-06-06T18:03:40Z",
+            "error_code": "SOURCE_UNAVAILABLE",
+            "job_id": "JOB01676",
+            "status": "FAILED"
+          }
+        ],
+        "impact": {
+          "owner_role": "Platform operations",
+          "rto_overrun_s": null,
+          "sensitivity_overrun_s": null,
+          "blocked_in_run": [],
+          "potential_downstream": [],
+          "customer_journey": "Mobile Banking sign-in and balance lookup (synthetic)",
+          "next_action": "Restore or unblock the prerequisite before scheduling its consumer."
+        },
+        "host_shortfalls": []
+      }
+    ],
+    "schedule": [],
+    "duration_bounds": {
+      "nominal_s": null,
+      "upper_s": null
+    },
+    "coverage": {
+      "blocked": 6,
+      "blocked_workload_ids": [
+        "WL001",
+        "WL002",
+        "WL003",
+        "WL008",
+        "WL009",
+        "WL020"
+      ],
+      "scheduled": 0,
+      "total": 6
+    },
+    "actions": [
+      "Restore or unblock the prerequisite before scheduling its consumer.",
+      "Blocked prerequisite: WL003, WL009",
+      "Blocked prerequisite: WL009",
+      "Verify retention or produce a new approved recovery copy.",
+      "Verify an earlier intact copy.",
+      "Obtain a completed integrity check for an eligible copy.",
+      "Send the copy for security review and test a known clean predecessor.",
+      "Obtain a clean scan before approving the point.",
+      "Use a verified copy taken before the compromise window.",
+      "Verify an immutable copy or provision an approved immutable vault.",
+      "Locate a confirmed isolated copy.",
+      "Inventory a verified full ancestor and contiguous clean segments.",
+      "Blocked prerequisite: WL001, WL009"
+    ],
+    "dataset": {
+      "id": "organizer",
+      "label": "Organizer archive",
+      "archive_sha256": "29e33b48893c8b93d575dcf73a4235de9f6717543a5cb0bfd5eafe031c5a1b04",
+      "seed": null
+    }
+  }
+}

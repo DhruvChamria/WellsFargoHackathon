@@ -1,0 +1,300 @@
+{
+  "plan": {
+    "id": "c4e75675-3ab8-43c6-9a05-b6c9336c8c4c",
+    "catalog_version": "0a1515ee81f0e0b746ade1a48dc21c3adf44d4dfd928121c900ce1f41efd5e1a",
+    "model_version": "recovery-model-1",
+    "scenario_id": "FX-DB-CORRUPTION",
+    "scenario_name": "Database corruption",
+    "incident_time": "2026-11-25T12:00:00Z",
+    "created_at": "2026-12-05T16:18:33.691216Z",
+    "effective_inputs": {
+      "affected": [
+        "FX-DB"
+      ],
+      "compromise_time": "2026-11-25T11:56:00Z",
+      "request": {
+        "chain_assumption": "strict",
+        "dataset_id": "organizer",
+        "overrides": {
+          "points": {},
+          "targets": {},
+          "workloads": {}
+        },
+        "scenario_id": "FX-DB-CORRUPTION",
+        "workload_ids": [
+          "FX-DB"
+        ]
+      },
+      "requested": [
+        "FX-DB"
+      ],
+      "required_target_type": "Fixture Vault",
+      "targets": {
+        "FX-BACKUP": {
+          "available_bytes": 1000000000,
+          "bandwidth_mbps": 100,
+          "credential_available": true,
+          "host_available_bytes": null,
+          "network_available": true,
+          "slots": 2
+        },
+        "FX-VAULT": {
+          "available_bytes": 1000000000,
+          "bandwidth_mbps": 100,
+          "credential_available": true,
+          "host_available_bytes": null,
+          "network_available": true,
+          "slots": 2
+        },
+        "TGT001": {
+          "available_bytes": 28000000000000,
+          "bandwidth_mbps": 1000,
+          "credential_available": true,
+          "host_available_bytes": null,
+          "network_available": true,
+          "slots": 5
+        },
+        "TGT002": {
+          "available_bytes": 60000000000000,
+          "bandwidth_mbps": 500,
+          "credential_available": true,
+          "host_available_bytes": null,
+          "network_available": true,
+          "slots": 3
+        },
+        "TGT003": {
+          "available_bytes": 100000000000000,
+          "bandwidth_mbps": 800,
+          "credential_available": true,
+          "host_available_bytes": null,
+          "network_available": true,
+          "slots": 4
+        },
+        "TGT004": {
+          "available_bytes": 60000000000000,
+          "bandwidth_mbps": 300,
+          "credential_available": true,
+          "host_available_bytes": null,
+          "network_available": true,
+          "slots": 2
+        }
+      },
+      "unavailable": [],
+      "unavailable_regions": [],
+      "unavailable_targets": []
+    },
+    "aggregate_status": "MET",
+    "warnings": [
+      "Catalog estimates use modeled staging compatibility and runbook checks.",
+      "Archive incremental ancestry is unverified. chain_assumption=\"strict\": points lacking a proven full-chain ancestor are rejected (CHAIN_UNPROVEN).",
+      "Fixture snapshots are explicitly complete regardless of chain_assumption.",
+      "Security-first selection: among eligible points, verified/clean evidence is preferred over recency; a point kept only because unknown evidence was not mandatory here is flagged evidence_conditional.",
+      "One exclusive transfer lane per endpoint. RTO upper sensitivity is 125% of nominal.",
+      "Time model constants (not derived from any paper or the organiser data): retrieval 10 s, validation 10 s, processing 100 MB/s."
+    ],
+    "workloads": [
+      {
+        "workload_id": "FX-DB",
+        "name": "Orders database",
+        "status": "MET",
+        "rpo_goal_s": 900,
+        "rto_goal_s": 300,
+        "rpo_status": "MET",
+        "rto_status": "MET",
+        "loss_s": 360,
+        "completion_s": 22,
+        "upper_completion_s": 28,
+        "point_id": "FX-DB-P1",
+        "point_time": "2026-11-25T11:54:00Z",
+        "source_id": "FX-BACKUP",
+        "target_id": "FX-VAULT",
+        "start_s": 0,
+        "phases": {
+          "dependency_wait": 0,
+          "queue": 0,
+          "retrieval": 10,
+          "transfer": 1,
+          "processing": 1,
+          "validation": 10
+        },
+        "recovered_bytes": 12288,
+        "transfer_bytes": 12288,
+        "bandwidth_mbps": 100,
+        "wave": 1,
+        "concurrent_jobs": 1,
+        "target_reserved_bytes": 12288,
+        "bottleneck": "retrieval",
+        "fixture": "database",
+        "fixture_version": 1,
+        "exercise_eligible": true,
+        "chain_assumed": false,
+        "evidence_conditional": false,
+        "reasons": [],
+        "actions": [],
+        "decisions": [
+          {
+            "point_id": "FX-DB-P2",
+            "created": "2026-11-25T11:58:00Z",
+            "source_id": "FX-BACKUP",
+            "stored_bytes": 12288,
+            "reasons": [
+              "INTEGRITY_FAILED",
+              "AFTER_COMPROMISE"
+            ],
+            "targets": [
+              {
+                "target_id": "FX-VAULT",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "FX-DB-P1",
+            "created": "2026-11-25T11:54:00Z",
+            "source_id": "FX-BACKUP",
+            "stored_bytes": 12288,
+            "reasons": [],
+            "targets": [
+              {
+                "target_id": "FX-VAULT",
+                "reasons": []
+              }
+            ]
+          }
+        ],
+        "decision_count": 2,
+        "failed_jobs": [],
+        "impact": null,
+        "host_shortfalls": []
+      }
+    ],
+    "schedule": [
+      "FX-DB"
+    ],
+    "duration_bounds": {
+      "nominal_s": 22,
+      "upper_s": 28
+    },
+    "coverage": {
+      "blocked": 0,
+      "blocked_workload_ids": [],
+      "scheduled": 1,
+      "total": 1
+    },
+    "actions": [],
+    "dataset": {
+      "id": "organizer",
+      "label": "Organizer archive",
+      "archive_sha256": "29e33b48893c8b93d575dcf73a4235de9f6717543a5cb0bfd5eafe031c5a1b04",
+      "seed": null
+    }
+  },
+  "evidence": {
+    "backup": {
+      "checked_at": "2026-12-05T16:18:36.805306Z",
+      "elapsed_s": 3.032,
+      "fixture": "database",
+      "fixture_version": 1,
+      "logical_time": "2026-11-25T11:54:00Z",
+      "manifest_sha256": "25340ffc2bed4cb0418c8eb507fed6729a8bc98c7569b67e7b9d9336a108a49f",
+      "product": "restic",
+      "repository_check": "PASSED",
+      "reused": false,
+      "snapshot_id": "d23d271a48ebe5c43f6918dfa5c41fb8df5a827a54f1fdb0d9439346a396d91e",
+      "tier": "Gold"
+    },
+    "backup_role": "Local restic backup, snapshot discovery, and repository consistency",
+    "checks": [
+      {
+        "actual": "unreadable",
+        "expected": "unreadable",
+        "name": "Synthetic database corruption",
+        "passed": true
+      },
+      {
+        "actual": [
+          "orders.sqlite3"
+        ],
+        "expected": [
+          "orders.sqlite3"
+        ],
+        "name": "File manifest",
+        "passed": true
+      },
+      {
+        "actual": 12288,
+        "expected": 12288,
+        "name": "orders.sqlite3 bytes",
+        "passed": true
+      },
+      {
+        "actual": "5e64b66e925c2d28a8e34cd8e5fc55ef41b8a199573de20d4472642f4783fc46",
+        "expected": "5e64b66e925c2d28a8e34cd8e5fc55ef41b8a199573de20d4472642f4783fc46",
+        "name": "orders.sqlite3 SHA-256",
+        "passed": true
+      },
+      {
+        "actual": "ok",
+        "expected": "ok",
+        "name": "integrity",
+        "passed": true
+      },
+      {
+        "actual": 0,
+        "expected": 0,
+        "name": "foreign_key_errors",
+        "passed": true
+      },
+      {
+        "actual": 2,
+        "expected": 2,
+        "name": "customers",
+        "passed": true
+      },
+      {
+        "actual": 3,
+        "expected": 3,
+        "name": "orders",
+        "passed": true
+      },
+      {
+        "actual": 2000,
+        "expected": 2000,
+        "name": "customer_1_cents",
+        "passed": true
+      },
+      {
+        "actual": 2300,
+        "expected": 2300,
+        "name": "total_cents",
+        "passed": true
+      },
+      {
+        "actual": true,
+        "expected": true,
+        "name": "Source seal unchanged",
+        "passed": true
+      }
+    ],
+    "elapsed_s": 3.062,
+    "finished_at": "2026-12-05T16:18:36.830946Z",
+    "fixture": "database",
+    "fixture_version": 1,
+    "id": "c6b7905c-00f4-4a77-a427-b5264fc75d54",
+    "materialization_source": "Sealed synthetic fixture mirror",
+    "modeled_completion_s": 22,
+    "modeled_data_loss_s": 360,
+    "phases_s": {
+      "backup_proof": 3.062,
+      "inject_fault": 0,
+      "materialize": 0,
+      "validate": 0
+    },
+    "point_id": "FX-DB-P1",
+    "run_id": "c4e75675-3ab8-43c6-9a05-b6c9336c8c4c",
+    "started_at": "2026-12-05T16:18:33.751379Z",
+    "status": "PASSED",
+    "target_id": "FX-VAULT",
+    "workload_id": "FX-DB"
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "small": {
+    "generator_version": 1,
+    "preset": "small",
+    "seed": 10,
+    "linux_bytes_per_version": 1000000000,
+    "fixtures": {
+      "linux": {
+        "1": {
+          "bytes": 1000000000,
+          "files": 20,
+          "manifest_sha256": "814a433309ff144083a641f053d744f5124adf9a7350b6b0196d8c6d0f8497c2"
+        },
+        "2": {
+          "bytes": 1000000000,
+          "files": 20,
+          "manifest_sha256": "08201aa8bbb1b165db9012491548cd22c467bfbb0e18a297a6c6dba183b8370d"
+        }
+      },
+      "database": {
+        "1": {
+          "bytes": 12288,
+          "files": 1,
+          "manifest_sha256": "25340ffc2bed4cb0418c8eb507fed6729a8bc98c7569b67e7b9d9336a108a49f"
+        },
+        "2": {
+          "bytes": 12288,
+          "files": 1,
+          "manifest_sha256": "e53cb67b06512e26c59e1e687bbf0d0bdcae0e0889bb8ab9a6263959b131572f"
+        }
+      },
+      "kubernetes": {
+        "1": {
+          "bytes": 4096,
+          "files": 4,
+          "manifest_sha256": "5294d020e307edaa85cf4350f4ac5aad994d229a800000531b264e94a553ce87"
+        },
+        "2": {
+          "bytes": 4096,
+          "files": 4,
+          "manifest_sha256": "8adfa3a11ccadc7c66df820f6c1ec2ee7b31babaeb1e0f97daf5519554c3d94e"
+        }
+      }
+    },
+    "verification": "wrote regular files and independently rehashed all payloads",
+    "elapsed_s": 5.141
+  },
+  "medium": {
+    "generator_version": 1,
+    "preset": "medium",
+    "seed": 10,
+    "linux_bytes_per_version": 20000000000,
+    "fixtures": {
+      "linux": {
+        "1": {
+          "bytes": 20000000000,
+          "files": 161,
+          "manifest_sha256": "387f6939cfed255e49f98069b65c8fa1b2967942565ea729d1c3a9a52eaaecee"
+        },
+        "2": {
+          "bytes": 20000000000,
+          "files": 161,
+          "manifest_sha256": "cbce3aa8a7fca4ac3e6ce1e9ffd19f7be7836417f089f4616d88711e30d37825"
+        }
+      },
+      "database": {
+        "1": {
+          "bytes": 12288,
+          "files": 1,
+          "manifest_sha256": "25340ffc2bed4cb0418c8eb507fed6729a8bc98c7569b67e7b9d9336a108a49f"
+        },
+        "2": {
+          "bytes": 12288,
+          "files": 1,
+          "manifest_sha256": "e53cb67b06512e26c59e1e687bbf0d0bdcae0e0889bb8ab9a6263959b131572f"
+        }
+      },
+      "kubernetes": {
+        "1": {
+          "bytes": 4096,
+          "files": 4,
+          "manifest_sha256": "5294d020e307edaa85cf4350f4ac5aad994d229a800000531b264e94a553ce87"
+        },
+        "2": {
+          "bytes": 4096,
+          "files": 4,
+          "manifest_sha256": "8adfa3a11ccadc7c66df820f6c1ec2ee7b31babaeb1e0f97daf5519554c3d94e"
+        }
+      }
+    },
+    "verification": "wrote regular files and independently rehashed all payloads",
+    "elapsed_s": 105.844
+  }
+}

@@ -1,0 +1,315 @@
+<!doctype html><html lang='en'><meta charset='utf-8'><title>RecoverReady evidence report</title><style>body{font:16px/1.5 system-ui;max-width:78rem;margin:3rem auto;padding:0 1.5rem;color:#152c3c}h1,h2{line-height:1.15}table{border-collapse:collapse;width:100%}td,th{padding:.5rem;border-bottom:1px solid #bac9d4;text-align:left;vertical-align:top}details{margin:1rem 0}pre{overflow-wrap:anywhere;white-space:pre-wrap}caption{text-align:left;font-weight:700}</style><h1>Accidental file deletion</h1><p>Run e5e1182e-97ee-403e-b26b-7c220313f432 · Incident 2026-11-25T12:00:00Z</p><p>Dataset Organizer archive · Archive SHA-256 <code>29e33b48893c8b93d575dcf73a4235de9f6717543a5cb0bfd5eafe031c5a1b04</code></p><h2>Management summary</h2><p>Overall status <strong>MET</strong>. 1 of 1 workloads scheduled. Any estimated time below covers only the scheduled workloads, not the blocked ones. Workload owners should review the actions below.</p><ul><li>Validate the selected plan in an approved synthetic exercise.</li></ul><h2>Workload decisions</h2><table><caption>Estimated outcomes in seconds</caption><thead><tr><th>Workload</th><th>Status</th><th>Point</th><th>Target</th><th>Data loss</th><th>RPO</th><th>Completion</th><th>RTO</th><th>Bottleneck</th></tr></thead><tbody><tr><td>Document server</td><td>MET</td><td>FX-LINUX-P1</td><td>FX-VAULT</td><td>300</td><td>MET</td><td>22</td><td>MET</td><td>retrieval</td></tr></tbody></table><h2>Exercise evidence</h2><h3>Exercise ff07afcb-6b69-4575-b765-ce070801b128</h3><p>PASSED. Measured fixture runtime 6.937 s.</p><p>Restic repository check: PASSED · Snapshot 6baccb802e0a.</p><p>Synthetic rehearsal validation: Sealed synthetic fixture mirror.</p><pre>{
+  &quot;backup&quot;: {
+    &quot;checked_at&quot;: &quot;2026-12-05T16:18:32.004536Z&quot;,
+    &quot;elapsed_s&quot;: 6.234,
+    &quot;fixture&quot;: &quot;linux&quot;,
+    &quot;fixture_version&quot;: 1,
+    &quot;logical_time&quot;: &quot;2026-11-25T11:55:00Z&quot;,
+    &quot;manifest_sha256&quot;: &quot;417bf0c7f395ddadd384788925469523b6e7ba09a54127ce964406b7bf280133&quot;,
+    &quot;product&quot;: &quot;restic&quot;,
+    &quot;repository_check&quot;: &quot;PASSED&quot;,
+    &quot;reused&quot;: false,
+    &quot;snapshot_id&quot;: &quot;6baccb802e0ad6baf10eb7cdb084803b86d5663b3b9232ff4f27f53f8bb3736d&quot;,
+    &quot;tier&quot;: &quot;Silver&quot;
+  },
+  &quot;backup_role&quot;: &quot;Local restic backup, snapshot discovery, and repository consistency&quot;,
+  &quot;checks&quot;: [
+    {
+      &quot;actual&quot;: false,
+      &quot;expected&quot;: false,
+      &quot;name&quot;: &quot;Synthetic working-copy marker removed&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: [
+        &quot;duplicate/data-000.bin&quot;,
+        &quot;duplicate/data-001.bin&quot;,
+        &quot;duplicate/data-002.bin&quot;,
+        &quot;random/data-000.bin&quot;,
+        &quot;random/data-001.bin&quot;,
+        &quot;random/data-002.bin&quot;,
+        &quot;records/control.txt&quot;,
+        &quot;records/data-000.bin&quot;,
+        &quot;records/data-001.bin&quot;,
+        &quot;records/incident-marker.txt&quot;,
+        &quot;repeat/data-000.bin&quot;,
+        &quot;repeat/data-001.bin&quot;,
+        &quot;repeat/data-002.bin&quot;
+      ],
+      &quot;expected&quot;: [
+        &quot;duplicate/data-000.bin&quot;,
+        &quot;duplicate/data-001.bin&quot;,
+        &quot;duplicate/data-002.bin&quot;,
+        &quot;random/data-000.bin&quot;,
+        &quot;random/data-001.bin&quot;,
+        &quot;random/data-002.bin&quot;,
+        &quot;records/control.txt&quot;,
+        &quot;records/data-000.bin&quot;,
+        &quot;records/data-001.bin&quot;,
+        &quot;records/incident-marker.txt&quot;,
+        &quot;repeat/data-000.bin&quot;,
+        &quot;repeat/data-001.bin&quot;,
+        &quot;repeat/data-002.bin&quot;
+      ],
+      &quot;name&quot;: &quot;File manifest&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: 4096,
+      &quot;expected&quot;: 4096,
+      &quot;name&quot;: &quot;duplicate/data-000.bin bytes&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: &quot;1066aad4eb97baf73f02c590b2ff5345bea5fd13f893daa78f6f70ae6b49b088&quot;,
+      &quot;expected&quot;: &quot;1066aad4eb97baf73f02c590b2ff5345bea5fd13f893daa78f6f70ae6b49b088&quot;,
+      &quot;name&quot;: &quot;duplicate/data-000.bin SHA-256&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: 4096,
+      &quot;expected&quot;: 4096,
+      &quot;name&quot;: &quot;duplicate/data-001.bin bytes&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: &quot;1066aad4eb97baf73f02c590b2ff5345bea5fd13f893daa78f6f70ae6b49b088&quot;,
+      &quot;expected&quot;: &quot;1066aad4eb97baf73f02c590b2ff5345bea5fd13f893daa78f6f70ae6b49b088&quot;,
+      &quot;name&quot;: &quot;duplicate/data-001.bin SHA-256&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: 830657,
+      &quot;expected&quot;: 830657,
+      &quot;name&quot;: &quot;duplicate/data-002.bin bytes&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: &quot;6854ba75933b7e9d830325811af455dfbfcd9942a160a0ff7f1a961239bd13ae&quot;,
+      &quot;expected&quot;: &quot;6854ba75933b7e9d830325811af455dfbfcd9942a160a0ff7f1a961239bd13ae&quot;,
+      &quot;name&quot;: &quot;duplicate/data-002.bin SHA-256&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: 4096,
+      &quot;expected&quot;: 4096,
+      &quot;name&quot;: &quot;random/data-000.bin bytes&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: &quot;4d5c0e72ea1c1dd27513a624eb86c2ce7626402153e5e2a987ddc2658b875428&quot;,
+      &quot;expected&quot;: &quot;4d5c0e72ea1c1dd27513a624eb86c2ce7626402153e5e2a987ddc2658b875428&quot;,
+      &quot;name&quot;: &quot;random/data-000.bin SHA-256&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: 1048576,
+      &quot;expected&quot;: 1048576,
+      &quot;name&quot;: &quot;random/data-001.bin bytes&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: &quot;079ae7f47ebb736e141d310177e33244463063d1cca25b3b339660d2cee6d9e5&quot;,
+      &quot;expected&quot;: &quot;079ae7f47ebb736e141d310177e33244463063d1cca25b3b339660d2cee6d9e5&quot;,
+      &quot;name&quot;: &quot;random/data-001.bin SHA-256&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: 625026,
+      &quot;expected&quot;: 625026,
+      &quot;name&quot;: &quot;random/data-002.bin bytes&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: &quot;5e09352fdc1b2e75e7ef39df00a82ca7368c4fc1448ac4d13bbe211707b29ff3&quot;,
+      &quot;expected&quot;: &quot;5e09352fdc1b2e75e7ef39df00a82ca7368c4fc1448ac4d13bbe211707b29ff3&quot;,
+      &quot;name&quot;: &quot;random/data-002.bin SHA-256&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: 31,
+      &quot;expected&quot;: 31,
+      &quot;name&quot;: &quot;records/control.txt bytes&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: &quot;806fdcb61167d84dc798486021d3440d24ae8960e4d3a95d2b680ec0a8300572&quot;,
+      &quot;expected&quot;: &quot;806fdcb61167d84dc798486021d3440d24ae8960e4d3a95d2b680ec0a8300572&quot;,
+      &quot;name&quot;: &quot;records/control.txt SHA-256&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: 4096,
+      &quot;expected&quot;: 4096,
+      &quot;name&quot;: &quot;records/data-000.bin bytes&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: &quot;498024ff8ab34f2368a8aa06eb68825f6f03a35c4708a47eee4aa191773ca42b&quot;,
+      &quot;expected&quot;: &quot;498024ff8ab34f2368a8aa06eb68825f6f03a35c4708a47eee4aa191773ca42b&quot;,
+      &quot;name&quot;: &quot;records/data-000.bin SHA-256&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: 415330,
+      &quot;expected&quot;: 415330,
+      &quot;name&quot;: &quot;records/data-001.bin bytes&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: &quot;879134e0c8517798b37fe4647d5791bcb40e8cadf21e9f0e00b47b2d1a3e7317&quot;,
+      &quot;expected&quot;: &quot;879134e0c8517798b37fe4647d5791bcb40e8cadf21e9f0e00b47b2d1a3e7317&quot;,
+      &quot;name&quot;: &quot;records/data-001.bin SHA-256&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: 27,
+      &quot;expected&quot;: 27,
+      &quot;name&quot;: &quot;records/incident-marker.txt bytes&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: &quot;2885f683d967b6656e7b715f1f4cc0ae484c407946c366dab7617bd08f31048d&quot;,
+      &quot;expected&quot;: &quot;2885f683d967b6656e7b715f1f4cc0ae484c407946c366dab7617bd08f31048d&quot;,
+      &quot;name&quot;: &quot;records/incident-marker.txt SHA-256&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: 4096,
+      &quot;expected&quot;: 4096,
+      &quot;name&quot;: &quot;repeat/data-000.bin bytes&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: &quot;9f2f292e40384f856a49fabc1e5e306072cb88b063756312589e624c4b3f8cc4&quot;,
+      &quot;expected&quot;: &quot;9f2f292e40384f856a49fabc1e5e306072cb88b063756312589e624c4b3f8cc4&quot;,
+      &quot;name&quot;: &quot;repeat/data-000.bin SHA-256&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: 1048576,
+      &quot;expected&quot;: 1048576,
+      &quot;name&quot;: &quot;repeat/data-001.bin bytes&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: &quot;d82d3ee24b55e16e529e61c4aed0dfd75cdb24dcd0b37f21786900b552bb4b99&quot;,
+      &quot;expected&quot;: &quot;d82d3ee24b55e16e529e61c4aed0dfd75cdb24dcd0b37f21786900b552bb4b99&quot;,
+      &quot;name&quot;: &quot;repeat/data-001.bin SHA-256&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: 205601,
+      &quot;expected&quot;: 205601,
+      &quot;name&quot;: &quot;repeat/data-002.bin bytes&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: &quot;14c627b972414d8f5f6ba7ac230b755e1e8a12eb96b1c3901ae51a6a42e91089&quot;,
+      &quot;expected&quot;: &quot;14c627b972414d8f5f6ba7ac230b755e1e8a12eb96b1c3901ae51a6a42e91089&quot;,
+      &quot;name&quot;: &quot;repeat/data-002.bin SHA-256&quot;,
+      &quot;passed&quot;: true
+    },
+    {
+      &quot;actual&quot;: true,
+      &quot;expected&quot;: true,
+      &quot;name&quot;: &quot;Source seal unchanged&quot;,
+      &quot;passed&quot;: true
+    }
+  ],
+  &quot;elapsed_s&quot;: 6.937,
+  &quot;finished_at&quot;: &quot;2026-12-05T16:18:32.250855Z&quot;,
+  &quot;fixture&quot;: &quot;linux&quot;,
+  &quot;fixture_version&quot;: 1,
+  &quot;id&quot;: &quot;ff07afcb-6b69-4575-b765-ce070801b128&quot;,
+  &quot;materialization_source&quot;: &quot;Sealed synthetic fixture mirror&quot;,
+  &quot;modeled_completion_s&quot;: 22,
+  &quot;modeled_data_loss_s&quot;: 300,
+  &quot;phases_s&quot;: {
+    &quot;backup_proof&quot;: 6.703,
+    &quot;inject_fault&quot;: 0.015,
+    &quot;materialize&quot;: 0.016,
+    &quot;validate&quot;: 0.203
+  },
+  &quot;point_id&quot;: &quot;FX-LINUX-P1&quot;,
+  &quot;run_id&quot;: &quot;e5e1182e-97ee-403e-b26b-7c220313f432&quot;,
+  &quot;started_at&quot;: &quot;2026-12-05T16:18:25.297028Z&quot;,
+  &quot;status&quot;: &quot;PASSED&quot;,
+  &quot;target_id&quot;: &quot;FX-VAULT&quot;,
+  &quot;workload_id&quot;: &quot;FX-LINUX&quot;
+}</pre><h2>Technical appendix</h2><p>Model recovery-model-1 · Catalog 0a1515ee81f0e0b746ade1a48dc21c3adf44d4dfd928121c900ce1f41efd5e1a</p><p>Dependency schedule FX-LINUX</p><ul><li>Catalog estimates use modeled staging compatibility and runbook checks.</li><li>Archive incremental ancestry is unverified. chain_assumption=&quot;strict&quot;: points lacking a proven full-chain ancestor are rejected (CHAIN_UNPROVEN).</li><li>Fixture snapshots are explicitly complete regardless of chain_assumption.</li><li>Security-first selection: among eligible points, verified/clean evidence is preferred over recency; a point kept only because unknown evidence was not mandatory here is flagged evidence_conditional.</li><li>One exclusive transfer lane per endpoint. RTO upper sensitivity is 125% of nominal.</li><li>Time model constants (not derived from any paper or the organiser data): retrieval 10 s, validation 10 s, processing 100 MB/s.</li></ul><details><summary>Document server engineering detail</summary><p>Plan eligible</p><p>Point 2026-11-25T11:55:00Z. Start 0 s. Upper sensitivity 28 s. Transfer 4194304 bytes. Bandwidth 100 Mbps. Overlapping jobs 1. Reserved storage 4194304 bytes.</p><ul><li>dependency wait 0 s</li><li>processing 1 s</li><li>queue 0 s</li><li>retrieval 10 s</li><li>transfer 1 s</li><li>validation 10 s</li></ul><table><caption>Recovery point decisions</caption><thead><tr><th>Point</th><th>Time (UTC)</th><th>Source</th><th>Trust</th><th>Destination decisions</th></tr></thead><tbody><tr><td>FX-LINUX-P2</td><td>2026-11-25T11:59:00Z</td><td>FX-BACKUP</td><td>INTEGRITY_FAILED</td><td>FX-VAULT (eligible)</td></tr><tr><td>FX-LINUX-P1</td><td>2026-11-25T11:55:00Z</td><td>FX-BACKUP</td><td>eligible point</td><td>FX-VAULT (eligible)</td></tr></tbody></table></details><details><summary>Effective inputs</summary><pre>{
+  &quot;affected&quot;: [
+    &quot;FX-LINUX&quot;
+  ],
+  &quot;compromise_time&quot;: null,
+  &quot;request&quot;: {
+    &quot;chain_assumption&quot;: &quot;strict&quot;,
+    &quot;dataset_id&quot;: &quot;organizer&quot;,
+    &quot;overrides&quot;: {
+      &quot;points&quot;: {},
+      &quot;targets&quot;: {},
+      &quot;workloads&quot;: {}
+    },
+    &quot;scenario_id&quot;: &quot;FX-DELETION&quot;,
+    &quot;workload_ids&quot;: [
+      &quot;FX-LINUX&quot;
+    ]
+  },
+  &quot;requested&quot;: [
+    &quot;FX-LINUX&quot;
+  ],
+  &quot;required_target_type&quot;: &quot;Fixture Vault&quot;,
+  &quot;targets&quot;: {
+    &quot;FX-BACKUP&quot;: {
+      &quot;available_bytes&quot;: 1000000000,
+      &quot;bandwidth_mbps&quot;: 100,
+      &quot;credential_available&quot;: true,
+      &quot;host_available_bytes&quot;: null,
+      &quot;network_available&quot;: true,
+      &quot;slots&quot;: 2
+    },
+    &quot;FX-VAULT&quot;: {
+      &quot;available_bytes&quot;: 1000000000,
+      &quot;bandwidth_mbps&quot;: 100,
+      &quot;credential_available&quot;: true,
+      &quot;host_available_bytes&quot;: null,
+      &quot;network_available&quot;: true,
+      &quot;slots&quot;: 2
+    },
+    &quot;TGT001&quot;: {
+      &quot;available_bytes&quot;: 28000000000000,
+      &quot;bandwidth_mbps&quot;: 1000,
+      &quot;credential_available&quot;: true,
+      &quot;host_available_bytes&quot;: null,
+      &quot;network_available&quot;: true,
+      &quot;slots&quot;: 5
+    },
+    &quot;TGT002&quot;: {
+      &quot;available_bytes&quot;: 60000000000000,
+      &quot;bandwidth_mbps&quot;: 500,
+      &quot;credential_available&quot;: true,
+      &quot;host_available_bytes&quot;: null,
+      &quot;network_available&quot;: true,
+      &quot;slots&quot;: 3
+    },
+    &quot;TGT003&quot;: {
+      &quot;available_bytes&quot;: 100000000000000,
+      &quot;bandwidth_mbps&quot;: 800,
+      &quot;credential_available&quot;: true,
+      &quot;host_available_bytes&quot;: null,
+      &quot;network_available&quot;: true,
+      &quot;slots&quot;: 4
+    },
+    &quot;TGT004&quot;: {
+      &quot;available_bytes&quot;: 60000000000000,
+      &quot;bandwidth_mbps&quot;: 300,
+      &quot;credential_available&quot;: true,
+      &quot;host_available_bytes&quot;: null,
+      &quot;network_available&quot;: true,
+      &quot;slots&quot;: 2
+    }
+  },
+  &quot;unavailable&quot;: [],
+  &quot;unavailable_regions&quot;: [],
+  &quot;unavailable_targets&quot;: []
+}</pre></details></html>

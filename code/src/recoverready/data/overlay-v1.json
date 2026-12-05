@@ -1,0 +1,42 @@
+{
+  "version": "1",
+  "provenance": "Organizer archive retained unchanged. Destination compatibility, validation capability and the independent FX fixtures are explicit simulation assumptions.",
+  "platforms": {
+    "TGT001": ["*"],
+    "TGT002": ["Linux"],
+    "TGT003": ["*"],
+    "TGT004": ["Linux", "Windows", "Oracle", "PostgreSQL", "SQL Server", "Kubernetes", "VMware", "SQLite"]
+  },
+  "fixtures": [
+    {"id": "FX-LINUX", "name": "Document server", "platform": "Linux", "fixture": "linux", "priority": 2, "rpo": 15, "rto": 5, "bytes": 4194304, "tier": "Silver", "points": [
+      {"version": 1, "time": "2026-11-25T11:55:00Z"},
+      {"version": 2, "time": "2026-11-25T11:59:00Z", "integrity": "FAILED"}
+    ]},
+    {"id": "FX-DB", "name": "Orders database", "platform": "SQLite", "fixture": "database", "priority": 1, "rpo": 15, "rto": 5, "bytes": 12288, "tier": "Gold", "points": [
+      {"version": 1, "time": "2026-11-25T11:54:00Z"},
+      {"version": 2, "time": "2026-11-25T11:58:00Z", "integrity": "FAILED"}
+    ]},
+    {"id": "FX-KUBE", "name": "Kubernetes inventory service", "platform": "Kubernetes", "fixture": "kubernetes", "priority": 3, "rpo": 15, "rto": 5, "bytes": 4096, "tier": "Gold", "points": [
+      {"version": 1, "time": "2026-11-25T11:46:00Z"},
+      {"version": 2, "time": "2026-11-25T11:57:00Z"}
+    ]},
+    {"id": "FX-CYBER", "name": "Customer documents rehearsal", "platform": "Linux", "fixture": null, "priority": 1, "rpo": 30, "rto": 15, "bytes": 4194304, "tier": "Gold", "points": [
+      {"version": 0, "time": "2026-11-25T11:30:00Z"},
+      {"version": 1, "time": "2026-11-25T11:15:00Z", "immutable": false},
+      {"version": 2, "time": "2026-11-25T11:54:00Z", "scan": "SUSPICIOUS"}
+    ]}
+  ],
+  "dependencies": {"FX-KUBE": ["FX-LINUX"]},
+  "scenarios": [
+    {"scenario_id":"FX-DELETION","scenario_name":"Accidental file deletion","description":"Recover a documents fixture from its latest verified complete snapshot.","scenario_type":"ACCIDENTAL_DELETION","affected_workloads":["FX-LINUX"]},
+    {"scenario_id":"FX-DB-CORRUPTION","scenario_name":"Database corruption","description":"Recover the approved SQLite fixture and validate its records and business query.","scenario_type":"DATABASE_CORRUPTION","affected_workloads":["FX-DB"],"compromise_start_time":"2026-11-25T11:56:00Z"},
+    {"scenario_id":"FX-KUBE-LOSS","scenario_name":"Kubernetes workload loss","description":"Recover the fixture dependency before its application configuration and volume.","scenario_type":"WORKLOAD_LOSS","affected_workloads":["FX-KUBE","FX-LINUX"]},
+    {"scenario_id":"FX-CAPACITY","scenario_name":"Recovery target at capacity","description":"Demonstrate the effect of available space on a viable plan.","scenario_type":"CAPACITY_SHORTAGE","affected_workloads":["FX-LINUX"],"default_target_gb":{"FX-VAULT":0}},
+    {"scenario_id":"FX-RANSOMWARE","scenario_name":"Ransomware clean-room decision","description":"Explain why the suspicious newer copy and mutable older copy fail approval.","scenario_type":"RANSOMWARE","affected_workloads":["FX-CYBER"],"compromise_start_time":"2026-11-25T11:40:00Z","require_immutable":true,"require_verified_integrity":true,"require_clean_malware_scan":true},
+    {"scenario_id":"FX-COMPONENT-DOWN","scenario_name":"Recovery component unavailable","description":"The vault DNS service is down. The plan must name it.","scenario_type":"COMPONENT_UNAVAILABLE","affected_workloads":["FX-LINUX"],"components_down":{"FX-VAULT":["dns"]}},
+    {"scenario_id":"RR-IDENTITY","scenario_name":"Identity service outage (synthetic)","description":"Identity must recover and validate before the services that depend on it.","scenario_type":"IDENTITY_OUTAGE","incident_time":"2026-11-25T18:03:40Z","affected_workloads":["WL009","WL001","WL020"],"organizer_workloads":true},
+    {"scenario_id":"RR-KEY-OUTAGE","scenario_name":"Encryption key service outage (synthetic)","description":"Backups are intact but cannot be decrypted without the key service.","scenario_type":"KEY_SERVICE_OUTAGE","incident_time":"2026-11-25T18:03:40Z","affected_workloads":["WL009","WL001"],"services_down":["key_service"],"organizer_workloads":true},
+    {"scenario_id":"RR-CYCLE","scenario_name":"Circular dependency (injected edge)","description":"A synthetic edge makes Identity wait for Core Banking, which already waits for Identity.","scenario_type":"DEPENDENCY_CYCLE","incident_time":"2026-11-25T18:03:40Z","affected_workloads":["WL009","WL001","WL020","WL012"],"extra_dependencies":{"WL009":["WL001"]},"organizer_workloads":true},
+    {"scenario_id":"RR-CONCURRENT","scenario_name":"Large-scale concurrent recovery (synthetic)","description":"All twenty workloads need recovery at once and share links and slots.","scenario_type":"CONCURRENT_RECOVERY","incident_time":"2026-11-25T18:03:40Z","affected_workloads":["WL001","WL002","WL003","WL004","WL005","WL006","WL007","WL008","WL009","WL010","WL011","WL012","WL013","WL014","WL015","WL016","WL017","WL018","WL019","WL020"],"organizer_workloads":true}
+  ]
+}

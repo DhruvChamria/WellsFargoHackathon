@@ -1,0 +1,342 @@
+"""Research-derived checks that explain a plan without changing which point or target is chosen."""
+
+from datetime import timedelta
+from hashlib import sha256
+from math import ceil
+import json
+from statistics import median
+
+from .schedule import (
+    PROCESSING_BYTES_PER_SECOND, RETRIEVAL_SECONDS, TRANSFER_EFFICIENCY, VALIDATION_SECONDS, transfer_seconds,
+)
+
+DATABASE_PLATFORMS = ("Oracle", "PostgreSQL", "SQL Server", "SQLite", "MySQL", "MongoDB")
+# Blockers an operator can fix without relaxing a trust or isolation rule.
+FIXABLE = (
+    "SOURCE_NETWORK_DOWN", "SOURCE_CREDENTIAL_UNAVAILABLE", "SOURCE_STORAGE_UNAVAILABLE", "KEY_SERVICE_UNAVAILABLE",
+    "NETWORK_DOWN", "CREDENTIAL_UNAVAILABLE", "DNS_UNAVAILABLE", "HOST_UNREACHABLE", "COMPUTE_UNAVAILABLE",
+    "STORAGE_UNAVAILABLE", "IMAGE_REGISTRY_UNAVAILABLE", "CAPACITY_SHORT", "HOST_CAPACITY_SHORT",
+)
+# A newer copy rejected only for these could qualify once someone verifies it.
+VERIFIABLE = {
+    "INTEGRITY_UNKNOWN", "SCAN_UNKNOWN", "CHAIN_UNPROVEN", "NO_AVAILABLE_SOURCE", "SOURCE_SITE_OUTAGE",
+    "SOURCE_NETWORK_DOWN", "SOURCE_CREDENTIAL_UNAVAILABLE", "SOURCE_STORAGE_UNAVAILABLE",
+}
+VALIDATION_PROFILES = {
+    "database": ["row counts", "referential constraints", "deterministic business query", "transaction reconciliation"],
+    "Kubernetes": ["manifests applied", "volumes mounted and hashed", "readiness probe", "synthetic request"],
+    "VMware": ["boot order", "drivers and network mapping", "service health check"],
+    "files": ["file inventory", "SHA-256 against an independent manifest", "content parse"],
+}
+
+
+def validation_profile(platform: str, application: str) -> list[str]:
+    if "identity" in application.lower():
+        return ["allowed sign-in succeeds", "denied sign-in is refused", "role mappings", "dependent service call"]
+    if platform in DATABASE_PLATFORMS:
+        return VALIDATION_PROFILES["database"]
+    return VALIDATION_PROFILES.get(platform, VALIDATION_PROFILES["files"])
+
+
+def protectability(platform: str) -> dict:
+    """Whether a file-level tool such as restic can protect the platform on its own."""
+    if platform in ("Linux", "Windows"):
+        return {"method": "File-level backup", "file_tool_enough": True, "also_needs": "open-file consistency"}
+    if platform in DATABASE_PLATFORMS or platform in ("SAP HANA", "Elasticsearch", "Hadoop", "Exchange", "SAP"):
+        return {"method": "Application-consistent dump or native adapter", "file_tool_enough": False,
+                "also_needs": "database-native backup, log chain and application checks"}
+    if platform == "Kubernetes":
+        return {"method": "Manifests plus persistent-volume data", "file_tool_enough": False,
+                "also_needs": "volume snapshots, images, secrets and routes"}
+    if platform == "VMware":
+        return {"method": "VM image with virtual hardware", "file_tool_enough": False,
+                "also_needs": "hypervisor integration, drivers and network mapping"}
+    return {"method": "Unknown", "file_tool_enough": False, "also_needs": "a platform adapter"}
+
+
+def full_backup_age(catalog, workload_id: str, point) -> dict | None:
+    """Days between the point and the policy's last named full-backup day. No lineage is inferred from it."""
+    job = catalog.jobs[point.job_id]
+    policy = catalog.policies[job.policy_id]
+    days = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+    name = policy.full_backup_day.strip().lower()
+    if name not in days or point.backup_type == "Full":
+        return None
+    age = (point.created.weekday() - days.index(name)) % 7
+    return {"policy_full_backup_day": policy.full_backup_day, "days_since_that_day": age,
+            "note": "The data names a full-backup day but supplies no full copy or lineage."}
+
+
+def protection_drift(catalog, workload, incident) -> dict:
+    """Missed backup intervals before the incident, measured against the enabled policy."""
+    policies = [p for p in catalog.policies.values() if p.workload_id == workload.id and p.enabled]
+    if not policies:
+        return {"state": "UNKNOWN", "reason": "No enabled backup policy is recorded."}
+    interval = min(p.interval_hours for p in policies)
+    jobs = [j for j in catalog.jobs.values() if j.workload_id == workload.id and j.end <= incident]
+    good = max((j.end for j in jobs if j.status == "SUCCESS"), default=None)
+    result = {
+        "interval_hours": interval, "schedule_can_meet_rpo": interval * 60 <= workload.rpo_minutes,
+        "worst_case_loss_min_if_one_backup_per_interval": round(interval * 60),
+    }
+    if good is None or interval <= 0:
+        return result | {"state": "UNKNOWN", "reason": "No successful backup job is recorded before the incident."}
+    age = (incident - good) / timedelta(hours=1)
+    missed = int(age // interval)
+    return result | {
+        "state": "DRIFT" if missed else "ON_SCHEDULE",
+        "hours_since_last_success": round(age, 2),
+        "missed_intervals": missed,
+        "unsuccessful_jobs_since": sum(1 for j in jobs if j.end > good and j.status != "SUCCESS"),
+    }
+
+
+def forecast_seconds(source, target, release: int, size: int) -> int | None:
+    bandwidth = min(source.bandwidth_mbps, target.bandwidth_mbps)
+    if bandwidth <= 0:
+        return None
+    processing = ceil(size / PROCESSING_BYTES_PER_SECOND)
+    return release + RETRIEVAL_SECONDS + transfer_seconds(size, bandwidth) + processing + VALIDATION_SECONDS
+
+
+def single_blocker(records, targets, release: int, size: int) -> dict | None:
+    """The newest point/target pair held back by exactly one fixable condition, if any."""
+    for record in records:  # newest first
+        point_reasons = [r for r in record.reasons if r != "NO_AVAILABLE_SOURCE"]
+        for option in record.targets:
+            blockers = point_reasons + option.reasons
+            if len(blockers) == 1 and blockers[0] in FIXABLE:
+                source, target = targets[record.source_id], targets[option.target_id]
+                return {
+                    "code": blockers[0], "point_id": record.point_id, "target_id": option.target_id,
+                    "estimate_if_fixed_s": forecast_seconds(source, target, release, size),
+                    "basis": "Forecast only; excludes queueing. Nothing is scheduled until the condition is fixed.",
+                }
+    return None
+
+
+def workload_insights(catalog, scenario, request, workload, result, records, pairs, targets, release) -> dict:
+    points = {p.id: p for p in catalog.points_by_workload.get(workload.id, ())}
+    by_point = {r.point_id: r for r in records}
+    chosen = points.get(result.point_id)
+    stored = chosen.stored_bytes if chosen else None
+    info = {
+        "protectability": protectability(workload.platform),
+        "watermark_basis": "Recovery point creation time, used as a proxy: no data watermark is supplied.",
+        "drift": protection_drift(catalog, workload, scenario.incident),
+        "validation_profile": validation_profile(workload.platform, workload.application),
+        "gates": {
+            "before_restore": "PASSED" if chosen else "BLOCKED",
+            "after_restore": "NOT_RUN",
+        },
+    }
+
+    newest = next((p for p in catalog.points_by_workload.get(workload.id, ()) if p.created <= scenario.incident), None)
+    if newest is not None and newest.id in by_point:
+        reasons = by_point[newest.id].reasons
+        info["baseline_newest_first"] = {
+            "point_id": newest.id, "passes_trust_checks": not reasons, "reasons": reasons,
+            "same_as_selected": newest.id == result.point_id,
+        }
+
+    alternatives, seen = [], {(result.point_id, result.target_id)}
+    same_point_added = 0
+    for pair in sorted(pairs, key=lambda item: item[:6]):
+        *_, point, choice = pair
+        pair_key = (point.id, choice.target_id)
+        if pair_key in seen:
+            continue
+        if point.id == result.point_id:
+            if same_point_added >= 1:
+                continue
+            same_point_added += 1
+        seen.add(pair_key)
+        alt_loss = ceil((scenario.incident - point.created).total_seconds())
+        alternatives.append({
+            "point_id": point.id, "target_id": choice.target_id,
+            "same_watermark": point.id == result.point_id,
+            "loss_s": alt_loss, "completion_s": choice.end,
+            "rpo_delta_s": None if result.loss_s is None else alt_loss - result.loss_s,
+            "rto_delta_s": None if result.completion_s is None else choice.end - result.completion_s,
+        })
+        if len(alternatives) == 3:
+            break
+    info["alternatives"] = alternatives
+
+    info["requires_verification"] = [
+        {"point_id": record.point_id, "reasons": record.reasons}
+        for record in records
+        if record.reasons and set(record.reasons) <= VERIFIABLE
+        and points[record.point_id].created <= scenario.incident
+        and (chosen is None or points[record.point_id].created > chosen.created)
+    ][:3]
+
+    replicas = sum(
+        1 for record in records
+        if "NO_AVAILABLE_SOURCE" in record.reasons and points[record.point_id].replicated
+        and all(r == "NO_AVAILABLE_SOURCE" or r.startswith("SOURCE_") for r in record.reasons)
+    )
+    if replicas:
+        info["unlocated_replicas"] = {
+            "points": replicas,
+            "note": "Rejected only because the source is unavailable. The data marks them replicated but does "
+                    "not say where the replica is, so they are not used. Locating a replica could change this plan.",
+        }
+
+    if chosen is None:
+        blocker = single_blocker(records, targets, release, workload.size_bytes)
+        if blocker:
+            info["single_blocker"] = blocker
+    else:
+        info["volumes"] = {
+            "logical_bytes_assumed_transferred": workload.size_bytes, "listed_point_bytes": stored,
+            "estimate_if_only_point_bytes_move_s": forecast_seconds(
+                targets[result.source_id], targets[result.target_id], release, stored) if stored else None,
+            "note": "The data does not say how many bytes cross the route. The verdict uses the full logical size.",
+        }
+        chain = full_backup_age(catalog, workload.id, chosen)
+        if chain:
+            info["chain"] = chain
+        sizes = [p.stored_bytes for p in points.values() if p.stored_bytes]
+        if sizes and chosen.stored_bytes:
+            ratio = chosen.stored_bytes / median(sizes)
+            if ratio > 2 or ratio < 0.5:
+                info["size_anomaly"] = {
+                    "ratio_to_median": round(ratio, 2),
+                    "note": "Advisory only. This does not change point trust.",
+                }
+        target = targets[result.target_id]
+        if not workload.fixture and target.region != workload.region:
+            info["residency_warning"] = (
+                f"Data from {workload.region} would be recovered in {target.region}. "
+                "No residency rule is supplied; confirm this is permitted."
+            )
+
+    if scenario.kind == "DATABASE_CORRUPTION" and workload.platform in DATABASE_PLATFORMS:
+        info["point_in_time"] = {
+            "exact_point_in_time": "UNAVAILABLE",
+            "reason": "No base backup and transaction-log chain is supplied.",
+            "fallback": "Whole recovery point, with its data-loss window" if chosen else None,
+        }
+        if not (request.overrides.incident and request.overrides.incident.corruption_time) and not scenario.compromise:
+            info["point_in_time"]["warning"] = (
+                "No corruption time was given, so a point taken at the incident time may already contain the damage."
+            )
+
+    deadline = request.overrides.deadlines.get(workload.id)
+    if deadline is not None:
+        met = None if result.completion_s is None else result.completion_s <= deadline * 60
+        info["business_deadline"] = {"minutes": deadline, "met": met}
+    if request.overrides.services.get("third_party") is False:
+        info["business_readiness"] = "DEGRADED: an external provider is unavailable even if internal recovery succeeds."
+
+    override = request.overrides.workloads.get(workload.id)
+    info["sources"] = {
+        "rpo_goal": "override" if override and override.rpo_minutes else "dataset",
+        "rto_goal": "override" if override and override.rto_minutes else "dataset",
+        "data_size": "fixture" if workload.fixture else "dataset",
+        "target_capacity_and_bandwidth": "override" if result.target_id in request.overrides.targets else "dataset",
+        "platform_compatibility": "assumption",
+        "time_constants": "assumption",
+    }
+    return info
+
+
+def failure_mode_checklist(results, scenario) -> list[dict]:
+    """Chiu (arXiv:2605.16167) names nine recovery failure modes for manufacturing. A single-author preprint,
+    used here as a review checklist, with what this simulator does and does not assess for each."""
+    items = list(results.values())
+    cycles = [r.workload_id for r in items if "DEPENDENCY_CYCLE" in r.reasons]
+    unsafe_newest = sum(
+        not r.insights.get("baseline_newest_first", {}).get("passes_trust_checks", True) for r in items)
+    identity = [r for r in items if r.workload_id == "WL009"]
+    rows = [
+        ("FM01", "Dependency blindness", "ASSESSED",
+         f"Prerequisites are ordered; cycle members: {', '.join(cycles) or 'none'}."),
+        ("FM02", "Backup over-trust", "ASSESSED",
+         f"Newest point fails trust checks for {unsafe_newest} workload(s); ranking never uses recency alone."),
+        ("FM03", "Identity trust collapse", "PARTLY_ASSESSED",
+         ("Identity is scheduled before its consumers. " if identity else "Identity is not in this plan. ")
+         + "Credential and account trust are not verified."),
+        ("FM04", "No proof of recovery", "PARTLY_ASSESSED",
+         "Evidence and validation profiles are listed; only the synthetic fixtures are actually validated."),
+        ("FM05", "Unsafe reconnection", "NOT_ASSESSED", "Use the reintegration gates in the runbook."),
+        ("FM06", "Segmentation assumption failure", "NOT_ASSESSED",
+         "Isolation is a declared attribute; no network path is probed."),
+        ("FM07", "Capability mismatch", "PARTLY_ASSESSED", "See minimum viable mission results in the comparison."),
+        ("FM08", "Degraded mode unmanaged", "NOT_ASSESSED", "No manual-operation limits are modelled."),
+        ("FM09", "Supplier dependency failure", "PARTLY_ASSESSED",
+         "An external-provider outage marks business readiness as degraded."),
+    ]
+    return [{"id": i, "name": n, "coverage": c, "finding": f} for i, n, c, f in rows]
+
+
+def run_analysis(results, graph, reservations, effective_inputs, model_version, scenario, tiers) -> dict:
+    ordered = list(results.values())
+    scheduled = [r for r in ordered if r.completion_s is not None]
+    longest: dict[str, int] = {}
+
+    def path(key):
+        if key not in longest:
+            item = results[key]
+            own = 0 if key not in reservations else reservations[key].end - reservations[key].start
+            longest[key] = own + max((path(dep) for dep in graph[key] if dep in reservations), default=0)
+        return longest[key]
+
+    baseline = [r.insights["baseline_newest_first"] for r in ordered if "baseline_newest_first" in r.insights]
+    rejected: dict[str, int] = {}
+    for item in ordered:
+        for record in item.decisions:
+            for reason in record.reasons:
+                rejected[reason] = rejected.get(reason, 0) + 1
+    digest = sha256(json.dumps(effective_inputs, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    waves: dict[int, list[str]] = {}
+    for key in reservations:
+        waves.setdefault(results[key].wave, []).append(key)
+    cycle_members = sorted(r.workload_id for r in ordered if "DEPENDENCY_CYCLE" in r.reasons)
+    timely = sum(r.status == "MET" for r in scheduled)
+    return {
+        "recovery_waves": [sorted(waves[number]) for number in sorted(waves)],
+        "cycle_detected": bool(cycle_members), "cycle_members": cycle_members,
+        "failure_modes": failure_mode_checklist(results, scenario),
+        "policy_gaps": {
+            "workloads_whose_schedule_cannot_meet_rpo": sorted(
+                r.workload_id for r in ordered
+                if r.insights.get("drift", {}).get("schedule_can_meet_rpo") is False),
+        },
+        "by_tier": {
+            f"tier_{tier}": {
+                "workloads": len(group), "objectives_met": sum(r.status == "MET" for r in group),
+                "blocked": sum(r.status == "BLOCKED" for r in group),
+            }
+            for tier in sorted(set(tiers.values()))
+            for group in [[r for r in ordered if tiers[r.workload_id] == tier]]
+        },
+        "measures": {
+            "percent_objectives_met": round(100 * timely / len(ordered)) if ordered else 0,
+            "workloads": len(ordered), "scheduled": len(scheduled),
+            "rpo_met": sum(r.rpo_status == "MET" for r in scheduled),
+            "rto_met": sum(r.rto_status == "MET" for r in scheduled),
+            "both_met": sum(r.status == "MET" for r in scheduled),
+        },
+        "timing": {
+            "sequential_s": sum(item.end - item.start for item in reservations.values()),
+            "critical_path_s": max((path(key) for key in reservations), default=0),
+            "note": "Sequential adds every job; critical path ignores queueing for shared resources.",
+        },
+        "baseline_newest_first": {
+            "compared": len(baseline),
+            "newest_point_fails_trust_checks": sum(not item["passes_trust_checks"] for item in baseline),
+        },
+        "guardrails": [
+            {"check": "Production connection", "result": "NONE"},
+            {"check": "Actual restore", "result": "NOT_PERFORMED"},
+            {"check": "Trust and isolation rules", "result": "APPLIED"},
+            {"check": "Points rejected, first 20 per workload", "result": rejected},
+        ],
+        "reproducibility": {
+            "input_digest": digest, "model_version": model_version,
+            "retrieval_s": RETRIEVAL_SECONDS, "validation_s": VALIDATION_SECONDS,
+            "processing_bytes_per_s": PROCESSING_BYTES_PER_SECOND, "transfer_efficiency": TRANSFER_EFFICIENCY,
+        },
+    }

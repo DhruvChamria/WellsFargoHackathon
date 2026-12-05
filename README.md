@@ -1,11 +1,7 @@
-# [Project Name]
+# RecoverReady · UC02 · Team T10
 
-> Replace this whole README with your own — keep the section headings below,
-> since a missing/placeholder README costs you points under the "Artifacts
-> completeness" evaluation category (see the FAQ in the help repo for what's
-> being scored, at a high level).
+## Table of contents
 
-## Table of Contents
 - [Problem](#problem)
 - [Solution](#solution)
 - [Architecture](#architecture)
@@ -15,86 +11,74 @@
 - [Team](#team)
 
 ## Problem
-Your team's use case is in [`USE_CASE.md`](USE_CASE.md) (assigned by the organisers); the problem statement PDF
-and its synthetic data arrive in [`docs/`](docs/) on Fri 4 Dec.
-What's the specific gap you're closing, and for whom?
+
+A completed backup leaves four questions open. Which recovery point can we trust, where can we recover it, when could service be validated, and what would stop us? For a bank, promoting a suspect copy could carry more risk than missing a target. The [use case](USE_CASE.md) and [organizer materials](docs/) supply synthetic workload, incident and backup data for these decisions.
 
 ## Solution
-What does your solution do? Who is it for? What's the core user flow?
+
+RecoverReady checks copy trust and target feasibility before allocating bandwidth, destination slots and capacity. It schedules dependencies before consumers and retains the reason for each rejected point or destination. Results show modeled RPO loss and RTO, scheduled coverage, operating actions and downstream impacts. Business labels and owner roles are synthetic.
+
+The console opens in **Strict** mode. The archive supplies 1,499 incremental points without verified full ancestry. **Forecast** mode lets an engineer explore a conditional plan under an explicit chain assumption. A modeled verdict, a local restic snapshot and a synthetic rehearsal validator are shown as separate evidence.
+
+### One-field recovery replay
+
+1. Select **Identity replay · baseline**, scenario `SCN002`, and workload `WL009` only. Enable **Forecast** under Change recovery assumptions. The baseline picks `RP00733`, 7 minutes before the incident.
+2. Change the dataset to **Identity replay · latest point failed integrity** and plan again. Exactly one input field has changed. The planner rejects `RP00733` and moves to `RP00735`, 25 minutes before the incident. The estimated validation time remains 3,020 seconds. The run and report retain the archive SHA-256.
+3. On the same run scope, set `TGT003` host free space to 100 GB to see the 50 GB shortfall and potential Mobile Banking impact. At 150 GB, reduce bandwidth from 800 to 100 Mbps to see the completion estimate move from 3,020 to 13,520 seconds.
+
+The other paths cover ransomware, accidental deletion, database corruption, Kubernetes workload loss and an unavailable component. The approved file and SQLite exercises record genuine local restic checks and verify materialized synthetic data independently. See the [technical note](docs/TECHNICAL-NOTE.md), [decision evidence](artifacts/evidence/) and [demo](artifacts/demo/DEMO.md).
+
+## What you can try
+
+| Question | Where |
+|---|---|
+| What does a careless planner get wrong? | Readiness tools, Compare strategies |
+| Which component is blocking, and what if it returns? | Scenario "Recovery component unavailable" |
+| What if the key service or identity is down? | The two outage scenarios |
+| Where are the dependency traps? | Scenario "Circular dependency (injected edge)" |
+| How ready is the whole estate today? | Readiness tools, Portfolio readiness |
+| Do the recovery checks catch a bad result? | Readiness tools, Failure exercise |
+| Has a stored result been altered? | Readiness tools, Verify evidence chain |
+
+All of these are forecasts or seeded simulations. [Research coverage](artifacts/arch/RESEARCH_COVERAGE.md) lists what is built, simulated and left out.
 
 ## Architecture
-See [`artifacts/arch/`](artifacts/arch/) for the diagram. Summarize the key
-components and data flow here in 3-5 sentences.
+
+![RecoverReady decision and rehearsal architecture](artifacts/arch/architecture.svg)
+
+One container serves the console and API. The catalog adapter validates the organizer archive and same-schema generated variants. The Python planner evaluates trust, target and capacity constraints, then orders the work on a shared resource calendar. SQLite preserves each run and its evidence. The rehearsal runs inside an app-owned local workspace. See [architecture and topology](ARCHITECTURE.md).
 
 ## How to run
-```bash
-# Clone
-git clone <this-repo-url>
-cd <this-repo>
 
-# Build & run (Docker is the expected path: replace the placeholder Dockerfile at the repo root with your own)
-docker build -t my-submission .
-docker run --env-file .env -p 8080:8080 my-submission
-
-# Or run tests locally
-cd code
-pip install -r requirements.txt   # or: npm install / mvn install / go build ...
-pytest                            # or your stack's test runner
+```sh
+docker compose up --build
 ```
+
+Open `http://127.0.0.1:8080`. Readiness is at `http://127.0.0.1:8080/health`. Compose publishes on loopback. To run the organizer's local build, offline tests and startup checks from the repository root:
+
+```sh
+bash .github/scripts/self-check.sh
+```
+
+Export both replay catalogs and member SHA-256 manifests into owned container state:
+
+```sh
+docker compose exec recoverready python -m recoverready.cli catalog-fixtures --seed 10
+```
+
+The image installs dependencies at build time. Planning, tests, reports and rehearsals run offline. `.env.example` documents the runtime configuration.
 
 ## Tech stack
-- **Frontend:**
-- **Backend:**
-- **Database:**
-- **Other (LLM/GenAI APIs, infra, etc.):**
+
+- Python 3.12, FastAPI and Uvicorn for the decision service.
+- HTML, CSS and JavaScript served locally with no frontend build step.
+- SQLite for run history, idempotency and rehearsal evidence.
+- Debian-packaged restic for snapshots and repository data checks on synthetic fixtures.
 
 ## Security
-Briefly describe: where secrets/config come from (should be `.env`, never
-committed — see `.env.example`), whether/how you handle any PII in your
-data, and anything else a reviewer should know.
+
+The planner uses verified evidence and modeled isolation requirements for cyber recovery. The local rehearsal path requires explicit operator approval and limits filesystem operations to app-owned synthetic state. The image runs as a non-root user, and the loopback console assumes a trusted local operator. Enterprise adoption calls for authenticated access, approved read-only data imports and security review. The project uses synthetic data only and has no production connection.
 
 ## Team
-Team name and members are in `submission.yaml`. Add each member's role here:
-- [Member name](https://github.com/<username>): role
 
----
-### Must-have files (delete this section before submitting)
-We build, test and run every repo automatically from a fresh clone, without internet access, before the judges
-review the finalists. A repo that builds and runs gets credit for those checks. If it doesn't build in our sandbox,
-you don't lose points for it: those checks just aren't scored, and organisers look at it by hand. A repo with **no
-Dockerfile** (or still the placeholder) can't earn them at all.
-
-Use the **Submission self-check** to make sure yours works: **Actions → Submission self-check → Run workflow**, then
-open the run's Summary (or run `bash .github/scripts/self-check.sh` if you have Docker). It's advisory and doesn't
-affect your score. Run it after big changes and once more before the freeze.
-
-| File | Why it matters |
-|---|---|
-| Your own `Dockerfile` at the repo root (or in `code/`) | We build and start your app from it. The `Dockerfile` in the template is a **placeholder** with the rules in it: replace the whole file |
-| Every file your Dockerfile copies, e.g. `code/requirements.txt` / `package.json` / `pom.xml` / `go.mod` | A missing one fails the build: in our dry run, 2 of 10 builds failed on a missing `code/requirements.txt` |
-| Your test tool **inside the image**: `pytest` in `requirements.txt` / `jest` in `devDependencies` | We run your tests inside your own image; without the test tool they can't run at all |
-| An app that listens on `0.0.0.0` on the port your Dockerfile `EXPOSE`s, ideally with a `GET /health` route | We start the container and check it answers; `127.0.0.1`/`localhost` can't be reached from outside the container |
-| Tests under `code/test/` that pass **without internet** | Tests run with no network: mock LLM and other external API calls |
-| `README.md` (your own, all sections), `artifacts/arch/` diagram, `artifacts/demo/DEMO.md` link | Scored as artifacts |
-| Your deck in `docs/` (`CodeItOn_LT_Demo_UC##_Team##_2026.pptx`), copied from `docs/Presentation template/` | Used for the finalist presentation and judging |
-| `.env.example` (names only, no real values) and `submission.yaml` as we filled it in | Needed to start the app; identifies your team |
-
-Or check it by hand from a fresh clone:
-```bash
-git clone <this-repo-url> check && cd check
-docker build -t check .
-docker run --rm --network=none check python -m pytest   # or: npm test / mvn -o test
-```
-
-### Submission checklist (delete before submitting)
-- [ ] Deleted all `Delete this file` placeholder READMEs under `code/src`, `code/test`, `artifacts/arch`, `artifacts/demo`
-- [ ] Left `submission.yaml` as the organisers filled it in (team and use case come from the roster)
-- [ ] Added a real architecture diagram to `artifacts/arch/`
-- [ ] Added a demo link to `artifacts/demo/DEMO.md` **before the 06:00 hard freeze** (unlisted YouTube / Loom)
-- [ ] Added your deck to `docs/` as `CodeItOn_LT_Demo_UC##_Team##_2026.pptx`, every `[placeholder]` filled in, guidance slide deleted
-- [ ] Replaced the placeholder `Dockerfile` with your own; it builds **from a fresh clone** (every file it copies is committed) and the app responds on its exposed port
-- [ ] Tests exist under `code/test`, the test tool is installed in the image, and they pass with no internet
-- [ ] `.env.example` lists every required environment variable (no real secrets)
-- [ ] No committed secrets, API keys, or real personal data anywhere in the repo
-- [ ] Ran **Actions → Submission self-check → Run workflow** on your final code: green (or you know why it isn't)
-- [ ] Everything pushed before **06:00**: the repo becomes read-only then, with no grace period
+Team T10 · UC02. See [the organizer roster](submission.yaml).

@@ -1,0 +1,39 @@
+RecoverReady UC02 Team T10 · local submission verification
+
+Build and runtime
+The unchanged organizer self-check exited 0. Docker Desktop 29.8.0 built
+the candidate, ran all 66 pytest tests with --network=none, and received
+an HTTP response on container port 8080. The separate Compose check
+verified HTTP readiness, the 127.0.0.1:8080 host binding, and UID 10001.
+The Linux image reported restic 0.14.0 and pip check passed. The only
+self-check warning was the pending reviewer demo URL.
+
+Planner and browser
+The Chromium run passed keyboard submission, focus transfer, saved-run
+report and evidence retrieval, a 390 px viewport, dataset switching,
+host-space and bandwidth controls, and partial-workload comparison.
+It observed zero browser errors and zero external requests. Each seed-10
+archive uses the organizer schema and records hashes for seven members.
+The replay changed one integrity field and moved point age from 7 to
+25 minutes. The matched forecast stayed at 3,020 seconds. Free host
+space of 100 GB caused a 50 GB deficit. At 150 GB of capacity and
+100 Mbps, the modeled completion reached 13,520 seconds.
+
+Observed local evidence
+The Linux file and SQLite rehearsals passed 29 and 11 independent
+checks. They record local restic repository checks and the separately
+sealed fixture source. Three real local snapshots passed repository
+checks across the Silver file and Gold database and Kubernetes paths.
+The small and medium generators wrote and rehashed two 1 GB and two
+20 GB Linux versions. The generated payloads were removed from the
+isolated verification state after recording the manifests.
+
+Delivery artifacts
+All seven slides rendered in PowerPoint. The local 3:00 demo decoded
+fully at 1920 x 1080 with captions and a synthesized narration track.
+The deck credits Team T10 collectively. Operator time savings and
+production recovery times have not been measured.
+
+Publication gates
+Official delivery requires a judge-accessible demo URL and an approved
+update to the organizer repository's submission branch.

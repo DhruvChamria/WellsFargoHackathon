@@ -1,0 +1,96 @@
+{
+  "archive_sha256": "29e33b48893c8b93d575dcf73a4235de9f6717543a5cb0bfd5eafe031c5a1b04",
+  "catalog_version": "0a1515ee81f0e0b746ade1a48dc21c3adf44d4dfd928121c900ce1f41efd5e1a",
+  "scope": "Five organizer incidents. Count each planned workload once per incident, including added prerequisites.",
+  "newest_only_control": "Consider only the first point at or before the incident in each workload history. Hold trust gates, target rules and the scheduler constant.",
+  "results": {
+    "strict": {
+      "chain_assumption": "strict",
+      "scheduled": 0,
+      "total": 29,
+      "verdict_counts": {
+        "BLOCKED": 29
+      },
+      "by_scenario": {
+        "SCN001": {
+          "BLOCKED": 6
+        },
+        "SCN002": {
+          "BLOCKED": 8
+        },
+        "SCN003": {
+          "BLOCKED": 4
+        },
+        "SCN004": {
+          "BLOCKED": 7
+        },
+        "SCN005": {
+          "BLOCKED": 4
+        }
+      }
+    },
+    "newest_only": {
+      "chain_assumption": "assumed_complete",
+      "scheduled": 10,
+      "total": 29,
+      "verdict_counts": {
+        "BLOCKED": 19,
+        "AT_RISK": 3,
+        "MET": 1,
+        "FAILED": 6
+      },
+      "by_scenario": {
+        "SCN001": {
+          "BLOCKED": 6
+        },
+        "SCN002": {
+          "AT_RISK": 2,
+          "MET": 1,
+          "BLOCKED": 5
+        },
+        "SCN003": {
+          "FAILED": 1,
+          "BLOCKED": 3
+        },
+        "SCN004": {
+          "FAILED": 1,
+          "AT_RISK": 1,
+          "BLOCKED": 5
+        },
+        "SCN005": {
+          "FAILED": 4
+        }
+      }
+    },
+    "eligible_points": {
+      "chain_assumption": "assumed_complete",
+      "scheduled": 24,
+      "total": 29,
+      "verdict_counts": {
+        "FAILED": 23,
+        "BLOCKED": 5,
+        "MET": 1
+      },
+      "by_scenario": {
+        "SCN001": {
+          "FAILED": 5,
+          "BLOCKED": 1
+        },
+        "SCN002": {
+          "FAILED": 7,
+          "MET": 1
+        },
+        "SCN003": {
+          "FAILED": 4
+        },
+        "SCN004": {
+          "FAILED": 3,
+          "BLOCKED": 4
+        },
+        "SCN005": {
+          "FAILED": 4
+        }
+      }
+    }
+  }
+}

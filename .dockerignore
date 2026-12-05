@@ -1,0 +1,16 @@
+.git
+.github
+AGENTS.md
+.venv
+venv
+.recoverready
+.recoverready-tools
+.pytest_cache
+**/__pycache__
+*.pyc
+.env
+artifacts
+docs/*
+!docs/Data and FAQs/
+docs/Data and FAQs/*
+!docs/Data and FAQs/data.zip
