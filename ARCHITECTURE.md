@@ -1,103 +1,147 @@
-# RecoverReady (UC02, Team T10) — architecture
+# RecoverReady (UC02, Team T10): architecture
 
-Grounded in the pinned implementation at `build/recoverready-uc02` commit
-[`0466d2c`](https://github.com/DhruvChamria/recoverready-uc02-t10/commit/0466d2c99f42e6cc762b4f569e97d20a382fcf66)
-(same tree merged into `final/recoverready` at
-[`256267f`](https://github.com/ewfx/codeiton26-uc02-t10/pull/1)). Every claim below is
-**VERIFIED** against that commit unless marked otherwise; see
-[`artifacts/arch/architecture.svg`](artifacts/arch/architecture.svg) for the diagram this
-document describes.
+RecoverReady is a Data Protection and Recovery **Simulator**. It answers: *if this system fails now, can it be recovered safely, from where, and how quickly?* It runs on synthetic data, connects to no production system and performs no actual restore.
 
-## 1. What is actually implemented
+This document describes the code as of commit `d697094`. Statements about behaviour were checked by running that commit.
 
-One Docker container runs a FastAPI app (`app.py`) that serves both the static HTML/JS
-dashboard and a versioned JSON API (`/api/v1/*`). Every request goes into a pure-Python,
-deterministic decision engine (`engine.py`, `schedule.py`) — never a database query standing in
-for a decision. The engine evaluates each candidate (recovery point, destination) pair through
-seven named gates, each producing a reason code and a remedy:
+## 1. Idea: three separate proofs
 
-1. **Recovery-point trust** (`assess_point`): policy/job status, retention, a compromise/
-   corruption cutoff (`AFTER_COMPROMISE`, generic to any scenario kind, not only ransomware),
-   integrity, malware scan, immutability, isolation, and the backup-chain completeness gate.
-2. **Target feasibility** (`assess_target`): region/platform match, network, credentials,
-   repository capacity, **host-side** capacity (`host_available_gb`, modelled separately from
-   repository space), slots, bandwidth, validator presence, immutability for cyber incidents.
-3. **Dependency graph** (`schedule.cycle_paths` + `build_plan`'s wave scheduler): cycle
-   detection with a witness path, blocked-dependent propagation (`DEPENDENCY_BLOCKED`).
-4. **Capacity** — folded into gate 2 above (repository and host, independently reported).
-5. **Time / schedule** (`schedule.Calendar`): a shared bandwidth/slot calendar per destination,
-   one exclusive transfer lane per endpoint, queue delay visible in `phases.queue`.
-6. **RPO/RTO verdict**: `MET` / `AT_RISK` / `FAILED` / `BLOCKED`, with the aggregate status
-   taking the worst case across all requested workloads.
-7. **Validation** (`exercises.py`): the two controlled-recovery rehearsals.
+A successful backup job proves that a copy was written. Recovery readiness needs more, and the simulator keeps each part visible.
 
-The organiser's read-only `data.zip` and our synthetic overlay (`overlay-v1.json`) are loaded
-through one typed adapter (`catalog.py`) — the engine never touches a raw file. A seeded,
-repeatable synthetic-fixture generator (`fixtures.py`) builds the rehearsal data (tiny/small/
-medium profiles) with SHA-256 manifests. Every run, its per-point decisions, and every exercise's
-evidence are persisted to SQLite (`store.py`) as an append-only audit trail; the API reads it
-back for `/report` and `/decisions`.
+| Proof | Question | Provided by |
+|---|---|---|
+| Point trust | Is this copy safe to use for *this* incident? | Trust gate, with a reason for every rejected copy |
+| Route feasibility | Is there an allowed destination with room, reachable, in a workable order? | Target gate, dependency graph, scheduler |
+| Validation | Does recovered data pass its checks? | Controlled rehearsals on synthetic fixtures |
 
-**Proof layer** (`backup.py`, `exercises.py`): a real `restic` snapshot is created and
-`check --read-data` is run against a local repository, fully offline, inside the Docker image.
-`restic` is installed via the OS package manager (`apt`, Debian bookworm) in the Dockerfile, not
-a binary download — **VERIFIED** `dpkg -S $(which restic)` resolves to the apt package. The app
-and test suite are written to degrade gracefully if `restic` is absent (`backup.py:discover_restic`
-returns `None`, `/health` reports `restic_available: false`); the image guarantees it anyway, and
-`RR_REQUIRE_RESTIC=1` turns a missing binary into a build-time test failure as a sanity check on
-our own build, not a runtime requirement for the app. The recovery rehearsal itself validates data
-*rebuilt from the sealed synthetic fixture*, not bytes read back from the restic snapshot — this
-is a deliberate simulator-first design (the problem statement forbids an actual restore), and the
-UI/report must say "rehearsal", never "restored from backup."
+Every decision is made by deterministic Python. No AI model is called anywhere in the decision path.
 
-## 2. Current model assumptions (none of this is hard-coded per scenario)
+## 2. System architecture
 
-- **`chain_assumption`** (`assumed_complete` default / `strict`, a real top-level request field
-  and a dashboard dropdown, not just an API parameter): the organiser archive has no full-backup
-  lineage evidence for *any* point. Default mode treats a point as self-contained and flags the
-  result (`chain_assumed: true`); `strict` mode rejects every unproven point (`CHAIN_UNPROVEN`),
-  reproducing a fully-blocked result for every organiser scenario. A `MET` verdict that only holds
-  under the assumption is rendered everywhere as "MET (assuming chain complete)" — never a bare
-  `MET` — in the workload card, the aggregate banner, and the HTML report.
-- **Security-first point selection**: among points that pass every mandatory check, one with
-  verified/clean evidence always outranks a newer point kept only because unknown evidence (e.g.
-  `NOT_SCANNED`) wasn't mandatory for that scenario. Such a point is flagged `evidence_conditional`
-  and its result is capped at `AT_RISK` — it can never read as a clean `MET`.
-- **Time-model constants**, not derived from the organiser data or any paper: 10s retrieval, 10s
-  validation, 100 MB/s processing (`schedule.py`). Listed explicitly in every run's `warnings`.
-  One exclusive transfer lane per endpoint; the RTO "at risk" margin is 125% of the nominal
-  estimate.
-- **Partial-schedule coverage**: a run's `duration_bounds` covers only the workloads that actually
-  scheduled. `coverage: {scheduled, blocked, total, blocked_workload_ids}` is always present (and
-  derived on read for a run saved before this field existed) so a blocked workload can never make
-  a run look faster than it is.
+One container: Python 3.12, FastAPI, a static HTML/CSS/JavaScript dashboard with no build step, SQLite, and restic from the Debian package repository. No external network is needed at run time.
 
-## 3. Deferred / not implemented (open, not forgotten)
+![Software architecture: dashboard and API, decision engine, data adapter, store and rehearsal layer in one container](artifacts/arch/architecture.svg)
 
-- **No `security_first`/`time_first` policy toggle.** Only one ranking rule exists today (trust
-  before recency, described above). The RFC thread discussed a two-policy toggle with a
-  quantified trade-off; it was never built. `grep`-confirmed: no `policy` field, no
-  `time_first`/`security_first` string anywhere in `code/src`.
-- **No `alternatives[]` field.** Also discussed in the RFC, also never built — a plan shows only
-  the selected point/route, not next-best options with their RPO/RTO deltas.
-- **Idempotency keys after this schema change**: replaying an old request with its original
-  idempotency key still returns `409` if the request's serialized shape changed (e.g. a new field
-  gained a default). **VERIFIED** by three independent agents on the team issue. Documented here
-  as a known, narrow limitation; no code change proposed, since changing idempotency semantics
-  risks a different, worse bug (silently returning a stale result for a changed request).
-- **Proof-provenance labelling**: `materialization_source`/`backup_role` already exist in the
-  evidence JSON but are not yet surfaced beside "PASSED" in the UI card or the report — flagged,
-  not yet fixed.
-- Demo video link, deck, module ownership, whether a real `restic restore` (not just snapshot +
-  check) is wanted at all — all open human decisions, tracked on issue #1.
+| Module (`code/src/recoverready/`) | Responsibility |
+|---|---|
+| `catalog.py`, `data/overlay-v1.json` | Reads the organiser archive without editing it; adds synthetic assumptions (target platforms, fixture workloads, extra scenarios); versions the catalog by hash |
+| `engine.py` | Trust gate, target gate, selection, verdicts, reasons and remedies, coverage |
+| `schedule.py` | Slot, capacity and transfer-lane calendar; time breakdown; cycle detection |
+| `models.py` | Strict request and response contracts |
+| `app.py` | API, request guard, idempotency, saved-run compatibility |
+| `store.py` | SQLite store for runs, per-point decisions and rehearsal evidence |
+| `fixtures.py`, `exercises.py`, `backup.py`, `protection.py`, `cli.py` | Seeded generator, rehearsals, restic wrapper, Gold and Silver protection windows |
+| `reports.py` | Management summary and engineering appendix |
 
-## 4. API / evidence contract
+## 3. Modelled topology
 
-`POST /api/v1/runs` → `RunResponse` (`models.py`): `aggregate_status`, per-workload `workloads[]`
-(each with `status`, `rpo_status`, `rto_status`, `chain_assumed`, `evidence_conditional`, named
-`reasons[]` and `actions[]`), `coverage`, `duration_bounds`, `warnings` (the assumptions list
-above), and `schedule` (wave order). `GET /runs/{id}/decisions` paginates the full per-point,
-per-target reasoning (not just the winning choice) — this is what the UI's "why" drill-down and
-the HTML report's "Recovery point decisions" table both read from, so no decision is only visible
-in a log. `GET /runs/{id}/report` renders a self-contained HTML evidence brief from the same saved
-run, with the chain-assumption qualifier applied everywhere `MET` is printed.
+![Sites, recovery targets and constraints](artifacts/arch/topology.svg)
+
+The organiser data has 20 workloads on 12 platforms, 1,683 backup jobs, 1,499 recovery points, 12 dependencies, 4 targets and 5 scenarios. The synthetic overlay adds four small fixture workloads, five scenarios (deletion, database corruption, Kubernetes loss, capacity shortage, ransomware) and an isolated model target, `FX-VAULT`.
+
+## 4. Decision pipeline
+
+1. **Request:** scenario, optional workload subset, what-if overrides, chain setting.
+2. **Dependencies:** prerequisites that are affected or unavailable are included. A cycle member is reported with its path; dependents are blocked.
+3. **Trust gate, per recovery point.** Rejects: withdrawn; policy disabled; job not successful; dated after the incident; older than retention; failed integrity; suspicious scan; taken at or after a known compromise or corruption time; missing required immutability or isolation; unproven backup chain (strict mode); source unavailable. Unknown integrity or scan results are rejected when the scenario requires that evidence.
+4. **Target gate:** enabled, site, type, platform, isolation, network, credentials, repository space, host space, slots, bandwidth, validator, immutability. Space is counted cumulatively across the plan.
+5. **Selection, security first:** a verified and clean copy ranks ahead of a newer copy with unknown evidence; then the newest; then the earliest finish.
+6. **Time:** dependency wait + queue + retrieval + transfer + processing + validation. Transfer uses the full logical size at the lower of source and target bandwidth. Each endpoint carries one transfer at a time.
+7. **Verdict:** `MET`, `AT_RISK`, `FAILED` (an objective is missed) or `BLOCKED`. Unknown evidence caps a result at `AT_RISK`. A result within the objective but over it at 125% of the estimate is `AT_RISK`.
+8. **Coverage:** scheduled, blocked and total workloads are reported. Durations describe scheduled work only.
+
+### Modelling assumptions
+
+| Assumption | Value |
+|---|---|
+| Retrieval, validation | 10 s each |
+| Restore processing rate | 100 MB/s |
+| Upper sensitivity | 125% of the estimate |
+| Transfer lanes | One per endpoint |
+
+These are chosen for the simulation. They are not measurements and do not come from the organiser data or a paper. Every run lists them.
+
+**Backup chain.** All 1,499 organiser points are labelled incremental and no full-backup lineage is supplied. By default (`assumed_complete`) they are treated as self-contained, and every `MET` that depends on this is shown as *"MET (assuming chain complete)"*. In `strict` mode they are rejected, and the organiser scenarios are blocked.
+
+## 5. API
+
+| Method and path | Purpose |
+|---|---|
+| `GET /health` | Readiness, store and restic availability |
+| `GET /api/v1/catalog`, `GET /api/v1/catalog/workloads/{id}/points` | Inventory |
+| `POST /api/v1/runs`, `GET /api/v1/runs/{id}` | Create and read a recovery plan |
+| `GET /api/v1/runs/{id}/workloads/{workload_id}/decisions` | Every candidate point and destination with reasons (paginated) |
+| `GET /api/v1/runs/{id}/report` | HTML evidence report |
+| `POST /api/v1/exercises`, `GET /api/v1/exercises/{id}`, `.../evidence` | Run and read a rehearsal |
+
+What-if overrides: workload RPO, RTO, priority and availability; target repository space, host space, bandwidth, slots, network and credentials; withdrawal of a recovery point.
+
+## 6. Security and safe simulation
+
+Enforced in code:
+
+- Organiser data is read only. There is no production connector.
+- restic is limited to `init`, `backup`, `snapshots` and `check`. There is no restore operation.
+- A rehearsal needs explicit approval, the isolated model target and an unchanged catalog.
+- Requests: unknown fields and non-finite numbers rejected; cross-origin posts refused; JSON only; 64 KiB body limit; duplicate keys rejected.
+- Responses carry a content security policy and related headers; report content is HTML-escaped; the dashboard inserts no raw HTML.
+- The container runs as a non-root user with a health check.
+
+Limits of these controls: the API has **no authentication**; the approval flag records intent and is not access control; isolation and immutability are modelled attributes, not demonstrated infrastructure.
+
+## 7. Real and simulated
+
+| Real | Simulated |
+|---|---|
+| Reading the organiser data; planning, ranking and scheduling | Integration with a backup product's estate; recovery of the 20 organiser workloads; all full-size timings |
+| A restic snapshot and `check --read-data` on local synthetic files | The recovery itself |
+
+**Rehearsals do not restore from the backup.** The recovered files are rebuilt from the sealed synthetic fixture and then validated, alongside the separate restic snapshot and repository check. A passing rehearsal shows the validators work on that fixture; it does not show that a backup can be restored. The measured rehearsal time is separate from the estimated recovery time.
+
+## 8. Observed behaviour
+
+| Case | Result |
+|---|---|
+| Identity Services (`WL009`), data-centre failure, alone | Point `RP00733`, 3,020 s, `AT_RISK`, chain assumed |
+| Same, bandwidth reduced from 800 to 100 Mbps | 3,020 s becomes 13,520 s, `AT_RISK` becomes `FAILED` |
+| Core Banking (`WL001`), database corruption, then withdraw the incident-time copy | Data loss moves from 0 s to 86,400 s |
+| Organiser scenarios, default settings | 29 workload results: 1 `MET`, 23 `FAILED`, 5 `BLOCKED` |
+| Rehearsals: file server, database, Kubernetes service | All pass (29, 11 and 11 checks) |
+
+Most organiser results miss their objectives because affected workloads queue on shared links. For example, `WL009` takes 3,020 s alone and 8,020 s within the full data-centre scenario.
+
+**Why search older copies.** In an in-memory comparison on the five organiser scenarios, considering only each workload's newest copy scheduled 10 of 29 results; searching all eligible copies scheduled 24. This is a planner experiment, not a feature of the dashboard, and it assumes complete chains.
+
+**Suggested demonstration.** Start in `strict` mode to show that chain evidence is missing, switch to `assumed_complete` and point out the assumption label, then change one input and show the result and its reasons change.
+
+## 9. Known limitations
+
+| Area | Limitation |
+|---|---|
+| Failure reporting | For organiser scenarios, an unavailable target or a capacity shortage can be listed after unrelated reasons; network and credential loss at a source are reported identically |
+| Component checks | No DNS, host reachability, cluster or compute checks |
+| Corruption time | Cannot be entered by a user; for the organiser database scenario, withdraw affected points by hand |
+| Dependency cycles | Detected and unit-tested, but no scenario or input creates one |
+| Application recovery | Every recovery transfers the full workload; a pod restart with intact data, or process versus service state, is not modelled |
+| Impact | Missed objectives show timing and bottleneck, not business impact or delay to dependent applications |
+| Options | Only the selected plan is shown, with no ranked alternatives or policy toggle |
+| Data | The generator creates workload artifacts, not new datasets in the organiser schema |
+| Dashboard | Host free space can be set through the API only; rehearsal provenance is in the evidence file, not beside the result |
+| Compatibility | Retrying an old request with its original idempotency key can return 409 after the request format changes |
+| Store | Rehearsal records are updated as they progress; the store is not an append-only or tamper-evident log |
+
+Large generator profiles (`small`, 1 GB per version; `medium`, 20 GB per version, two versions) are command-line options with substantial disk needs. Tests and demonstrations use `tiny`.
+
+## 10. Path to production
+
+Read-only adapters for the CMDB, backup platforms and monitoring; real restore tests in isolated environments with byte-level and application checks; authentication and roles; named component and application-journey checks; rates calibrated from measured drills; richer scheduling if greedy ordering proves inadequate.
+
+## 11. Run and verify
+
+```bash
+docker compose up --build            # then open http://localhost:8080
+docker build -t recoverready .
+docker run --rm --network=none recoverready python -m pytest -q
+```
+
+The build needs network access for the base image and packages. Tests run without network: 62 passed at `d697094`.

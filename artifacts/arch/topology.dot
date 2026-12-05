@@ -1,0 +1,24 @@
+digraph topology {
+  rankdir=LR; bgcolor="white"; pad=0.3; nodesep=0.28; ranksep=0.9;
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, fillcolor="#eaf2fb", color="#14365c", margin="0.16,0.09"];
+  edge [color="#14365c", fontname="Helvetica", fontsize=9, arrowsize=0.7];
+  labelloc="t"; fontname="Helvetica"; fontsize=14;
+  label="RecoverReady modelled estate: sites, recovery targets and constraints (synthetic data)";
+
+  subgraph cluster_wl { label="Protected workloads (20)"; style="rounded"; color="#9aa8b8";
+    IN [label="India: 11 workloads"]; US [label="United States: 5 workloads"]; EU [label="Europe: 4 workloads\n(no Europe target in the data)", fillcolor="#fff3d6"]; }
+
+  subgraph cluster_in { label="Recovery targets, India"; style="rounded"; color="#9aa8b8";
+    T1 [label="TGT001 Primary disk\n28 TB free, 1000 Mbps, 5 slots\nmutable, not isolated"];
+    T2 [label="TGT002 Secondary object store\n60 TB free, 500 Mbps, 3 slots\nimmutable"];
+    T4 [label="TGT004 Cyber recovery vault\n60 TB free, 300 Mbps, 2 slots\nimmutable and isolated", fillcolor="#e5f4e8"]; }
+
+  subgraph cluster_us { label="Recovery target, United States"; style="rounded"; color="#9aa8b8";
+    T3 [label="TGT003 DR storage\n100 TB free, 800 Mbps, 4 slots\nimmutable"]; }
+
+  IN -> T1; IN -> T2; IN -> T4 [label="ransomware: vault only"];
+  US -> T3; EU -> T3 [style=dashed, label="cross-region"];
+  IN -> T3 [style=dashed, label="site failure"];
+
+  note [shape=note, fillcolor="#f2f3f5", label="Every route is checked for: site, target type, platform, isolation,\nnetwork, credentials, repository space, host space, slots,\nbandwidth and validator. Links show geography and typical use."];
+}
