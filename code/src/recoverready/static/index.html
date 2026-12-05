@@ -55,6 +55,11 @@
             </div>
             <label class="checkline"><input id="network-off" type="checkbox"> Route unavailable</label>
             <label class="checkline"><input id="credentials-off" type="checkbox"> Credentials unavailable</label>
+            <label class="checkline"><input id="dns-off" type="checkbox"> DNS unavailable</label>
+            <label class="checkline"><input id="host-off" type="checkbox"> Host unreachable</label>
+            <label class="checkline"><input id="compute-off" type="checkbox"> Cluster or compute unavailable</label>
+            <label class="checkline"><input id="storage-off" type="checkbox"> Storage unavailable</label>
+            <label class="checkline"><input id="registry-off" type="checkbox"> Image registry unavailable</label>
           </fieldset>
           <fieldset>
             <legend>Workload or dependency</legend>
@@ -67,12 +72,44 @@
             <label for="availability">Availability override</label>
             <select id="availability"><option value="">Scenario default</option><option value="affected">Affected</option><option value="unavailable">Unavailable</option></select>
           </fieldset>
+          <fieldset>
+            <legend>Incident timing and shared services</legend>
+            <p class="muted">UTC, for example 2026-11-25T11:56:00Z. Points taken at or after a time are rejected.</p>
+            <label for="corruption-time">Corruption began<input id="corruption-time" type="text" maxlength="40"></label>
+            <label for="deletion-time">Records deleted<input id="deletion-time" type="text" maxlength="40"></label>
+            <label for="compromise-time">Compromise began<input id="compromise-time" type="text" maxlength="40"></label>
+            <label class="checkline"><input id="key-off" type="checkbox"> Encryption key service unavailable</label>
+            <label class="checkline"><input id="third-party-off" type="checkbox"> External provider unavailable</label>
+            <label for="deadline">Business deadline for the workload above (min)<input id="deadline" type="number" min="1" max="525600"></label>
+          </fieldset>
+          <fieldset>
+            <legend>Decision policy</legend>
+            <label for="selection">Point selection</label>
+            <select id="selection"><option value="security_first">Security first (recommended)</option><option value="time_first">Time first, same safety gates</option></select>
+            <label for="ordering">Queue order after safety checks</label>
+            <select id="ordering"><option value="criticality">Business criticality</option><option value="earliest_deadline">Earliest deadline or RTO</option></select>
+            <label for="retention-boundary">A point exactly at its retention limit is</label>
+            <select id="retention-boundary"><option value="expired_at_limit">Expired</option><option value="usable_at_limit">Still usable</option></select>
+            <label for="isolated-meaning">The isolated_copy flag means</label>
+            <select id="isolated-meaning"><option value="origin_vault_required">Nothing without a vault origin</option><option value="flag_means_vault_replica">A readable vault replica (assumption)</option></select>
+            <label for="overhead">Extra working space (%)<input id="overhead" type="number" min="0" max="200" step="1"></label>
+          </fieldset>
           <label for="withdraw">Withdraw recovery point</label>
           <select id="withdraw"><option value="">Keep all candidate points</option></select>
         </details>
         <button class="primary" id="run" type="submit" disabled>Plan recovery</button>
         <p class="error" id="form-error" role="alert" hidden></p>
       </form>
+      <details class="catalog">
+        <summary>Readiness tools</summary>
+        <button class="secondary" id="compare" type="button">Compare strategies</button>
+        <button class="secondary" id="portfolio" type="button">Portfolio readiness</button>
+        <button class="secondary" id="audit" type="button">Verify evidence chain</button>
+        <label for="drill">Failure exercise</label><select id="drill"></select>
+        <label for="drill-variant">Variant</label>
+        <select id="drill-variant"><option value="failure">With the fault</option><option value="baseline">Healthy baseline</option></select>
+        <button class="secondary" id="run-drill" type="button">Run exercise</button>
+      </details>
       <details class="catalog">
         <summary>Catalog and assumptions</summary>
         <p id="catalog-summary" class="muted">Loading organizer data.</p>
@@ -85,6 +122,7 @@
         <a id="download-report" class="button secondary" hidden download>Download report</a>
       </div>
       <p id="announcement" class="sr-only" role="status" aria-live="polite"></p>
+      <div id="tool-output" aria-live="polite"></div>
       <div id="plan-output" aria-busy="false">
         <div class="empty"><h3>Plan a recovery</h3><p>Choose a scenario to inspect recovery points, estimate completion and see what could prevent recovery.</p></div>
       </div>

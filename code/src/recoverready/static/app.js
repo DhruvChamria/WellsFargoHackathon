@@ -26,7 +26,23 @@ const reasonLabels = {
   NO_BANDWIDTH:"No available bandwidth",
   RPO_EXCEEDED:"Data loss exceeds the objective",
   RTO_EXCEEDED:"Completion exceeds the objective",
-  RTO_MARGIN:"Timing sensitivity crosses the objective"
+  RTO_MARGIN:"Timing sensitivity crosses the objective",
+  SOURCE_SITE_OUTAGE:"Backup copy is at a failed site or repository",
+  SOURCE_DISABLED:"Backup repository is disabled",
+  SOURCE_NETWORK_DOWN:"No network route to the backup repository",
+  SOURCE_CREDENTIAL_UNAVAILABLE:"No credential for the backup repository",
+  SOURCE_NO_BANDWIDTH:"No bandwidth from the backup repository",
+  SOURCE_STORAGE_UNAVAILABLE:"Backup repository storage is unavailable",
+  KEY_SERVICE_UNAVAILABLE:"Key service is down: the copy cannot be decrypted",
+  AFTER_CORRUPTION:"Point was taken after corruption began",
+  AFTER_DELETION:"Point was taken after the deletion",
+  NETWORK_DOWN:"No network route to the destination",
+  CREDENTIAL_UNAVAILABLE:"Destination credential is unavailable",
+  DNS_UNAVAILABLE:"Destination DNS is unavailable",
+  HOST_UNREACHABLE:"Destination host is unreachable",
+  COMPUTE_UNAVAILABLE:"Cluster or compute is unavailable",
+  STORAGE_UNAVAILABLE:"Destination storage is unavailable",
+  IMAGE_REGISTRY_UNAVAILABLE:"Image registry is unavailable"
 };
 
 function element(tag, label = "", className = "") {
@@ -124,6 +140,11 @@ async function updatePointChoices() {
   }
 }
 
+const componentChecks = [
+  ["dns-off", "dns_available"], ["host-off", "host_reachable"], ["compute-off", "compute_available"],
+  ["storage-off", "storage_available"], ["registry-off", "image_registry_available"]
+];
+
 function setScenario(id) {
   const active = state.catalog.scenarios.find(item => item.id === id);
   if (!active) return;
@@ -149,9 +170,11 @@ function setScenario(id) {
   fillSelect(field("goal-workload"), state.catalog.workloads.filter(item => item.id.startsWith("FX-") === fixture)
     .map(item => [item.id, item.name]));
   field("goal-workload").value = active.affected[0];
-  for (const key of ["capacity", "host-capacity", "bandwidth", "slots", "rpo", "rto", "priority", "availability"]) field(key).value = "";
-  field("network-off").checked = false;
-  field("credentials-off").checked = false;
+  for (const key of ["capacity", "host-capacity", "bandwidth", "slots", "rpo", "rto", "priority", "availability",
+    "corruption-time", "deletion-time", "compromise-time", "deadline"]) field(key).value = "";
+  for (const key of ["network-off", "credentials-off", "key-off", "third-party-off", ...componentChecks.map(item => item[0])]) {
+    field(key).checked = false;
+  }
   updatePointChoices();
 }
 
@@ -171,6 +194,18 @@ function getOverrides() {
   }
   if (field("network-off").checked) targetChanges.network_available = false;
   if (field("credentials-off").checked) targetChanges.credential_available = false;
+  for (const [id, key] of componentChecks) if (field(id).checked) targetChanges[key] = false;
+  const incident = {};
+  for (const [id, key] of [["corruption-time","corruption_time"], ["deletion-time","deletion_time"],
+    ["compromise-time","compromise_time"]]) {
+    if (field(id).value.trim()) incident[key] = field(id).value.trim();
+  }
+  if (Object.keys(incident).length) keys.incident = incident;
+  const services = {};
+  if (field("key-off").checked) services.key_service = false;
+  if (field("third-party-off").checked) services.third_party = false;
+  if (Object.keys(services).length) keys.services = services;
+  if (field("deadline").value !== "") keys.deadlines = {[field("goal-workload").value]:field("deadline").valueAsNumber};
   for (const [id, key] of [["rpo","rpo_minutes"], ["rto","rto_minutes"], ["priority","priority"]]) {
     if (field(id).value !== "") workloadChanges[key] = field(id).valueAsNumber;
   }
@@ -179,6 +214,13 @@ function getOverrides() {
   if (Object.keys(workloadChanges).length) keys.workloads = {[field("goal-workload").value]:workloadChanges};
   if (field("withdraw").value) keys.points = {[field("withdraw").value]:false};
   return keys;
+}
+
+function getPolicy() {
+  return {
+    selection: field("selection").value, ordering: field("ordering").value, retention_boundary: field("retention-boundary").value,
+    isolated_copy: field("isolated-meaning").value, staging_overhead: (field("overhead").valueAsNumber || 0) / 100
+  };
 }
 
 function table(labels, captionText) {
@@ -353,11 +395,103 @@ function impactPanel(workload) {
   return panel;
 }
 
+function checksPanel(workload) {
+  const info = workload.insights || {};
+  if (!info.gates) return null;
+  const detail = element("details");
+  detail.append(element("summary", "Recovery checks and alternatives"));
+  const line = (label, value) => detail.append(element("p", label + " · " + value, "muted"));
+  line("Before restore", info.gates.before_restore === "PASSED" ? "point passed the trust checks" : "blocked");
+  line("After restore", "not run. Validation needed: " + info.validation_profile.join(", "));
+  const baseline = info.baseline_newest_first;
+  if (baseline) {
+    line("Newest backup " + baseline.point_id, baseline.passes_trust_checks ? "passes the trust checks" :
+      "fails: " + baseline.reasons.map(textFor).join(", "));
+  }
+  for (const item of info.guardrails || []) line("Guardrail " + item.name, item.result.toLowerCase().replaceAll("_", " "));
+  line("Protection method", info.protectability.method + ". Also needs " + info.protectability.also_needs);
+  if (info.volumes?.estimate_if_only_point_bytes_move_s) {
+    line("If only the listed point size crossed the route", "completion " +
+      seconds(info.volumes.estimate_if_only_point_bytes_move_s) + ". " + info.volumes.note);
+  }
+  for (const item of info.alternatives || []) {
+    line("Alternative " + item.point_id, "data loss " + seconds(item.loss_s) + ", completes " +
+      seconds(item.completion_s) + " at " + targetName(item.target_id));
+  }
+  for (const item of info.requires_verification || []) {
+    line("Newer copy " + item.point_id + " needs verification", item.reasons.map(textFor).join(", "));
+  }
+  const drift = info.drift;
+  if (drift.state === "UNKNOWN") line("Backup schedule", "unknown. " + drift.reason);
+  else {
+    line("Backup schedule", (drift.state === "DRIFT" ? drift.missed_intervals + " interval(s) missed" : "on schedule") +
+      ", last success " + drift.hours_since_last_success + " h before the incident, policy every " +
+      drift.interval_hours + " h" + (drift.schedule_can_meet_rpo ? "" : ", which cannot meet the RPO"));
+  }
+  if (info.point_in_time) {
+    line("Exact point-in-time recovery", "unavailable. " + info.point_in_time.reason +
+      (info.point_in_time.warning ? " " + info.point_in_time.warning : ""));
+  }
+  line("Recovery point time", info.watermark_basis);
+  line("Where facts come from", Object.entries(info.sources).map(([key, value]) =>
+    key.replaceAll("_", " ") + ": " + value).join("; "));
+  return detail;
+}
+
+function flags(workload) {
+  const info = workload.insights || {};
+  const notes = [];
+  if (info.single_blocker) {
+    notes.push("Only blocker: " + textFor(info.single_blocker.code) + ". If fixed, " +
+      info.single_blocker.point_id + " to " + targetName(info.single_blocker.target_id) +
+      (info.single_blocker.estimate_if_fixed_s === null ? "." :
+        " is forecast at " + seconds(info.single_blocker.estimate_if_fixed_s) + " before queueing."));
+  }
+  if (info.residency_warning) notes.push("⚠ " + info.residency_warning);
+  if (info.unlocated_replicas) notes.push(info.unlocated_replicas.points + " point(s): " + info.unlocated_replicas.note);
+  if (info.size_anomaly) {
+    notes.push("Backup size is " + info.size_anomaly.ratio_to_median + "× this workload's median. " + info.size_anomaly.note);
+  }
+  if (info.business_deadline) {
+    const met = info.business_deadline.met;
+    notes.push("Business deadline " + info.business_deadline.minutes + " min: " +
+      (met === null ? "unknown while blocked" : met ? "met in the forecast" : "missed"));
+  }
+  if (info.business_readiness) notes.push(info.business_readiness);
+  return notes.map(note => element("p", note, "muted"));
+}
+
+function analysisPanel(analysis) {
+  const panel = element("section", "", "comparison");
+  const m = analysis.measures;
+  const base = analysis.baseline_newest_first;
+  panel.append(element("h4", "Run summary"),
+    element("p", m.scheduled + " of " + m.workloads + " scheduled · RPO met " + m.rpo_met + " · RTO met " + m.rto_met +
+      " · both met " + m.both_met),
+    element("p", "The newest backup fails a trust or access check for " + base.newest_point_fails_trust_checks +
+      " of " + base.compared + " workloads with a point to compare."),
+    element("p", "Sequential " + seconds(analysis.timing.sequential_s) + " · critical path " +
+      seconds(analysis.timing.critical_path_s) + ". " + analysis.timing.note, "muted"),
+    element("p", "No production connection · no actual restore · input digest " +
+      analysis.reproducibility.input_digest.slice(0, 16), "muted"));
+  const modes = element("details");
+  modes.append(element("summary", "Recovery failure-mode checklist"));
+  for (const mode of analysis.failure_modes || []) {
+    modes.append(element("p", mode.id + " " + mode.name + " · " + mode.coverage.toLowerCase().replaceAll("_", " ") +
+      " · " + mode.finding, "muted"));
+  }
+  const gaps = analysis.policy_gaps?.workloads_whose_schedule_cannot_meet_rpo || [];
+  if (gaps.length) panel.append(element("p", "Backup schedule cannot meet the RPO · " + gaps.map(workloadName).join(", "), "muted"));
+  panel.append(modes);
+  return panel;
+}
+
 function workloadCard(run, workload) {
   const card = element("article", "", "workload");
   const title = element("div", "", "workload-title");
   title.append(element("h3", workload.name),
-    badge(workload.status, workload.status === "MET" && workload.chain_assumed ? "(assuming chain complete)" : ""));
+    badge(workload.status, workload.status === "MET"
+      ? "· plan ready, not validated" + (workload.chain_assumed ? " (assuming chain complete)" : "") : ""));
   const stats = element("dl", "", "stats");
   appendStat(stats, "Estimated data loss", seconds(workload.loss_s),
     "Goal " + seconds(workload.rpo_goal_s) + " · " + metLabel(workload.rpo_status, workload.chain_assumed));
@@ -384,6 +518,11 @@ function workloadCard(run, workload) {
     finding.append(element("strong", "What to do next"), element("p", workload.actions[0]));
     card.append(finding);
   }
+  card.append(...flags(workload));
+  if (workload.insights?.assumed_replica) card.append(element("p", "⚠ " + workload.insights.assumed_replica, "muted"));
+  if (workload.insights?.explanation) card.append(element("p", workload.insights.explanation));
+  const checks = checksPanel(workload);
+  if (checks) card.append(checks);
   if (workload.phases) {
     const detail = element("details");
     const phases = element("dl", "", "phase-list");
@@ -460,6 +599,12 @@ function renderRun(run, focus = true) {
       sameIds(previous.effective_inputs.requested || [], run.effective_inputs.requested || [])) {
     root.append(runComparison(previous, run));
   }
+  if (run.analysis) root.append(analysisPanel(run.analysis));
+  const runbook = element("a", "Ordered runbook (JSON)", "meta");
+  runbook.href = api + "/runs/" + run.id + "/runbook";
+  runbook.target = "_blank";
+  runbook.rel = "noopener";
+  root.append(runbook);
   if (run.schedule.length > 1) {
     const wave = element("section", "", "waves");
     const sequence = element("ol");
@@ -569,6 +714,7 @@ field("planner").addEventListener("submit", async event => {
     const run = await request(api + "/runs", {
       scenario_id: state.scenario.id, workload_ids: selected, overrides: getOverrides(),
       chain_assumption: field("chain-assumption").value || "strict", dataset_id: state.catalog.dataset.id,
+      policy: getPolicy(),
     });
     renderRun(run);
   } catch (error) {
@@ -580,4 +726,88 @@ field("planner").addEventListener("submit", async event => {
     field("plan-output").setAttribute("aria-busy", "false");
   }
 });
+function toolPanel(title) {
+  const root = field("tool-output");
+  const panel = element("section", "", "comparison");
+  const close = element("button", "Close", "secondary");
+  close.type = "button";
+  close.addEventListener("click", () => panel.remove());
+  panel.append(element("h4", title), close);
+  root.replaceChildren(panel);
+  return panel;
+}
+
+async function useTool(button, work) {
+  const notice = field("form-error");
+  notice.hidden = true;
+  button.disabled = true;
+  try { await work(); }
+  catch (error) { notice.textContent = error.message; notice.hidden = false; }
+  finally { button.disabled = false; }
+}
+
+field("compare").addEventListener("click", event => useTool(event.target, async () => {
+  const selected = Array.from(document.querySelectorAll('input[name="affected"]:checked'), input => input.value);
+  const result = await request(api + "/compare", {
+    scenario_id: state.scenario.id, workload_ids: selected.length ? selected : null, overrides: getOverrides(),
+    chain_assumption: field("chain-assumption").value || "strict", dataset_id: state.catalog.dataset.id, policy: getPolicy()
+  });
+  const panel = toolPanel("Strategy comparison · " + state.scenario.name);
+  const [strategies, body] = table(["Strategy", "Scheduled", "Unsafe points", "Dependency violations", "Safe RPO met",
+    "Safe RTO met", "Last completion"], "Same inputs, different planning rules");
+  for (const row of result.strategies) {
+    rowFor(body, [row.description, row.scheduled, row.unsafe_points_used.length, row.dependency_violations,
+      row.safe_rpo_met, row.safe_rto_met, seconds(row.last_completion_s)]);
+  }
+  const [help, helpBody] = table(["One change", "Workloads within RTO", "Difference", "Last completion"], "What would help");
+  for (const row of result.what_would_help) {
+    rowFor(helpBody, [row.change, row.rto_met, row.rto_met_delta, seconds(row.last_completion_s)]);
+  }
+  const [mission, missionBody] = table(["Minimum viable mission", "Status", "Ready alone", "Ready in the full plan"],
+    "Restore the narrowest useful outcome first");
+  for (const row of result.missions) {
+    rowFor(missionBody, [row.mission, row.status.toLowerCase().replaceAll("_", " "), seconds(row.ready_s),
+      seconds(row.ready_in_full_plan_s ?? null)]);
+  }
+  panel.append(strategies, help, mission, element("p", result.note, "muted"));
+}));
+
+field("portfolio").addEventListener("click", event => useTool(event.target, async () => {
+  const result = await request(api + "/readiness");
+  const s = result.summary;
+  const panel = toolPanel("Portfolio readiness as of " + timeStamp(result.as_of));
+  panel.append(element("p", "Tier-1 with a trusted copy flagged immutable and isolated " + s.tier_1_with_flagged_isolated_immutable_copy_pct +
+    "% · trusted point within RPO " + s.with_trusted_point_within_rpo_pct + "% · evidenced chain " +
+    s.with_evidenced_chain_pct + "% · fixtures with a current rehearsal " + s.fixtures_with_current_rehearsal +
+    " · behind schedule " + s.behind_schedule));
+  const [wrapper, body] = table(["Workload", "Tier", "Newest trusted point", "Age (min)", "RPO (min)", "Rehearsal", "Gaps"],
+    result.note);
+  for (const row of result.workloads) {
+    rowFor(body, [row.name, row.criticality, row.newest_trusted_point || "none", row.newest_trusted_age_min ?? "—",
+      row.rpo_min, row.confidence.toLowerCase().replaceAll("_", " "), row.gaps.join("; ") || "none"]);
+  }
+  panel.append(wrapper);
+}));
+
+field("audit").addEventListener("click", event => useTool(event.target, async () => {
+  const result = await request(api + "/audit/verify");
+  toolPanel("Evidence chain").append(element("p", result.entries + " entries · " +
+    (result.intact ? "every stored record matches the chain" : "MISMATCH: " + JSON.stringify(result.problems))),
+    element("p", "Tamper-evident only: someone with write access to the database could rebuild the chain.", "muted"));
+}));
+
+field("run-drill").addEventListener("click", event => useTool(event.target, async () => {
+  const result = await request(api + "/drills/" + encodeURIComponent(field("drill").value),
+    {variant: field("drill-variant").value});
+  const panel = toolPanel(result.name + " · " + result.variant);
+  panel.append(badge(result.status, ""), element("p", "Simulated in memory on seeded synthetic data. No restore.", "muted"));
+  if (result.blocker) panel.append(element("p", "Blocker · " + result.blocker));
+  for (const item of result.checks) {
+    panel.append(element("p", (item.passed ? "Pass · " : "Fail · ") + item.name + (item.detail ? " · " + item.detail : "")));
+  }
+  panel.append(element("p", JSON.stringify(result.facts), "muted"));
+}));
+
+request(api + "/drills").then(result => fillSelect(field("drill"), result.items.map(item => [item.name, item.name])))
+  .catch(error => announce(error.message));
 start();

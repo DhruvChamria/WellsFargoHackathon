@@ -44,6 +44,50 @@ def impact_html(item: dict) -> str:
     ) + "</ul>"
 
 
+def checks_html(run: dict) -> str:
+    """Research checks saved with the run. Older saved runs have none."""
+    analysis = run.get("analysis")
+    if not analysis:
+        return ""
+    measures, base, repro = analysis["measures"], analysis["baseline_newest_first"], analysis["reproducibility"]
+    summary = [
+        f"RPO met {measures['rpo_met']}, RTO met {measures['rto_met']}, both met {measures['both_met']} "
+        f"of {measures['workloads']} workloads.",
+        f"The newest backup fails a trust or access check for "
+        f"{base['newest_point_fails_trust_checks']} of {base['compared']} workloads with a point to compare.",
+        f"Sequential {analysis['timing']['sequential_s']} s; critical path {analysis['timing']['critical_path_s']} s.",
+        "No production connection and no actual restore. Validation after restore was not run.",
+        f"Input digest {repro['input_digest']}; model {repro['model_version']}.",
+    ]
+    rows = []
+    for item in run["workloads"]:
+        info = item.get("insights") or {}
+        notes = [info[key] for key in ("explanation", "residency_warning", "business_readiness", "assumed_replica")
+                 if key in info]
+        if info.get("guardrails"):
+            notes.append("Guardrails: " + "; ".join(f"{g['name']} {g['result']}" for g in info["guardrails"]) + ".")
+        drift = info.get("drift", {})
+        if drift.get("state") == "DRIFT":
+            notes.append(f"{drift['missed_intervals']} backup interval(s) missed before the incident.")
+        if "single_blocker" in info:
+            notes.append(f"Only blocker: {info['single_blocker']['code']}.")
+        if "unlocated_replicas" in info:
+            notes.append(info["unlocated_replicas"]["note"])
+        if "point_in_time" in info:
+            notes.append("Exact point-in-time recovery unavailable. " + info["point_in_time"]["reason"])
+        if "business_deadline" in info:
+            met = info["business_deadline"]["met"]
+            notes.append(f"Business deadline {info['business_deadline']['minutes']} min: "
+                         + ("unknown" if met is None else "met" if met else "missed") + ".")
+        if info.get("validation_profile"):
+            notes.append("Validation still required: " + ", ".join(info["validation_profile"]) + ".")
+        rows.append(f"<h3>{text(item['name'])}</h3><ul>" + "".join(f"<li>{text(note)}</li>" for note in notes) + "</ul>")
+    return ("<h2>Recovery checks</h2><ul>" + "".join(f"<li>{text(line)}</li>" for line in summary) + "</ul>"
+            + "".join(rows) + "<h2>Failure-mode checklist</h2><ul>" + "".join(
+                f"<li>{text(m['id'])} {text(m['name'])}: {text(m['coverage'])}. {text(m['finding'])}</li>"
+                for m in analysis.get("failure_modes", [])) + "</ul>")
+
+
 def report_html(run: dict, decisions: dict, exercises: list[dict]) -> str:
     workloads = run["workloads"]
     rows = []
@@ -131,7 +175,7 @@ def report_html(run: dict, decisions: dict, exercises: list[dict]) -> str:
         "<h2>Workload decisions</h2><table><caption>Estimated outcomes in seconds</caption>"
         "<thead><tr><th>Workload</th><th>Status</th><th>Point</th><th>Target</th><th>Data loss</th><th>RPO</th>"
         f"<th>Completion</th><th>RTO</th><th>Bottleneck</th></tr></thead><tbody>{''.join(rows)}</tbody></table>"
-        f"<h2>Exercise evidence</h2>{''.join(evidence) or '<p>No exercise was recorded for this run.</p>'}"
+        f"{checks_html(run)}<h2>Exercise evidence</h2>{''.join(evidence) or '<p>No exercise was recorded for this run.</p>'}"
         f"<h2>Technical appendix</h2><p>Model {text(run['model_version'])} · Catalog {text(run['catalog_version'])}</p>"
         f"<p>Dependency schedule {text(', '.join(run['schedule']) or 'Unavailable')}</p><ul>{assumptions}</ul>"
         f"{''.join(sections)}<details><summary>Effective inputs</summary>"
