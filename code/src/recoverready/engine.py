@@ -381,6 +381,10 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
             "nominal_s": max((item.completion_s for item in ordered if item.completion_s is not None), default=None),
             "upper_s": max((item.upper_completion_s for item in ordered if item.upper_completion_s is not None), default=None),
         },
+        "coverage": {
+            "scheduled": len(reservations), "blocked": len(ordered) - len(reservations), "total": len(ordered),
+            "blocked_workload_ids": sorted(key for key in results if key not in reservations),
+        },
         "actions": actions,
     }
     return ComputedPlan(public, decisions)

@@ -67,7 +67,11 @@ def report_html(run: dict, decisions: dict, exercises: list[dict]) -> str:
         "white-space:pre-wrap}caption{text-align:left;font-weight:700}</style>"
         f"<h1>{text(run['scenario_name'])}</h1><p>Run {text(run['id'])} · Incident {text(run['incident_time'])}</p>"
         f"<h2>Management summary</h2><p>Overall status <strong>{text(run['aggregate_status'])}</strong>. "
-        f"{len(workloads)} scheduled or affected workloads. Workload owners should review the actions below.</p>"
+        f"{run['coverage']['scheduled']} of {run['coverage']['total']} workloads scheduled"
+        + (f" ({run['coverage']['blocked']} blocked: {text(', '.join(run['coverage']['blocked_workload_ids']))})."
+           if run['coverage']['blocked'] else ".")
+        + " Any estimated time below covers only the scheduled workloads, not the blocked ones. "
+          "Workload owners should review the actions below.</p>"
         f"<ul>{action_items}</ul><h2>Workload decisions</h2><table><caption>Estimated outcomes in seconds</caption>"
         "<thead><tr><th>Workload</th><th>Status</th><th>Point</th><th>Target</th><th>Data loss</th><th>RPO</th>"
         f"<th>Completion</th><th>RTO</th><th>Bottleneck</th></tr></thead><tbody>{''.join(rows)}</tbody></table>"

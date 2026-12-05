@@ -221,6 +221,76 @@ def test_mandatory_scenario_rto_missed_names_bandwidth_and_hits_dependents(catal
     assert kube["rto_status"] != "MET"  # impact on the dependent application
 
 
+def test_partial_schedule_coverage_is_reported_not_hidden_in_duration(catalog):
+    """A dropped workload must never make the plan look faster: duration_bounds alone is
+    ambiguous once coverage shrinks, so every run must carry an explicit coverage count."""
+    full = plan(catalog, "FX-KUBE-LOSS").public
+    assert full["coverage"] == {"scheduled": 2, "blocked": 0, "total": 2, "blocked_workload_ids": []}
+
+    partial = plan(catalog, "FX-KUBE-LOSS", overrides={
+        "workloads": {"FX-KUBE": {"availability": "unavailable"}},
+    }).public
+    assert partial["coverage"] == {
+        "scheduled": 1, "blocked": 1, "total": 2, "blocked_workload_ids": ["FX-KUBE"],
+    }
+    # The narrower run must not claim a shorter duration without disclosing reduced coverage.
+    assert partial["duration_bounds"]["nominal_s"] < full["duration_bounds"]["nominal_s"]
+    assert partial["coverage"]["blocked"] > full["coverage"]["blocked"]
+
+
+def test_report_states_coverage_for_a_partial_schedule(catalog):
+    """The HTML evidence report must say how many workloads were actually scheduled, not a bare
+    'N scheduled or affected workloads' count that hides a blocked workload."""
+    from recoverready.reports import report_html
+
+    computed = plan(catalog, "FX-KUBE-LOSS", overrides={
+        "workloads": {"FX-KUBE": {"availability": "unavailable"}},
+    })
+    html = report_html(computed.public, computed.decisions, [])
+    assert "1 of 2 workloads scheduled" in html
+    assert "FX-KUBE" in html
+    assert "estimated time below covers only the scheduled workloads" in html
+
+
+def test_scn005_point_withdrawal_shows_the_cost_of_a_safer_choice(catalog):
+    """Real archive demo mechanic (codex-dhruv, issue #1): withdrawing the incident-instant point
+    on WL001/SCN005 forces the next verified/clean point, and RPO loss jumps by exactly the age
+    difference -- the visible cost of choosing a safer copy, with no new overlay fields needed."""
+    baseline = plan(catalog, "SCN005", workload_ids=["WL001"]).public["workloads"][0]
+    assert baseline["point_id"] == "RP00001"
+    assert baseline["loss_s"] == 0
+
+    withdrawn = plan(catalog, "SCN005", workload_ids=["WL001"], overrides={
+        "points": {"RP00001": False},
+    }).public["workloads"][0]
+    assert withdrawn["point_id"] == "RP00002"
+    assert withdrawn["loss_s"] == 86400
+    assert "POINT_WITHDRAWN" in [
+        reason for row in plan(catalog, "SCN005", workload_ids=["WL001"], overrides={
+            "points": {"RP00001": False},
+        }).decisions["WL001"] if row["point_id"] == "RP00001" for reason in row["reasons"]
+    ]
+
+
+def test_unknown_evidence_never_reads_as_fully_ready(catalog):
+    """A point kept only because its integrity or scan status is unknown (and not mandatory here)
+    must never show as a clean MET: it is capped at AT_RISK, with the reason visible."""
+    point = catalog.points["FX-LINUX-P1"]
+    patched = replace(point, scan="NOT_SCANNED")
+    patched_catalog = replace(
+        catalog, points={**catalog.points, "FX-LINUX-P1": patched},
+        points_by_workload={
+            **catalog.points_by_workload,
+            "FX-LINUX": tuple(patched if item.id == patched.id else item for item in catalog.points_by_workload["FX-LINUX"]),
+        },
+    )
+    workload = plan(patched_catalog, "FX-DELETION").public["workloads"][0]
+    assert workload["point_id"] == "FX-LINUX-P1"
+    assert workload["evidence_conditional"] is True
+    assert workload["status"] == "AT_RISK"
+    assert "SCAN_UNKNOWN" in workload["reasons"]
+
+
 def test_mandatory_scenario_same_host_changed_data_changes_result(catalog):
     """Proof against hard-coding: same scenario, same host/target, same selected backup point --
     only the RPO requirement changes, and that alone must flip the verdict."""

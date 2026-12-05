@@ -30,6 +30,17 @@ def test_http_contract_pagination_and_restart(tmp_path):
         assert client.get(f"{url}/{run_id}").json() == first.json()
 
 
+def test_chain_assumption_is_a_real_api_toggle(tmp_path):
+    payload = {"scenario_id": "SCN002", "workload_ids": ["WL009"]}
+    with TestClient(create_app(tmp_path)) as client:
+        default_run = client.post("/api/v1/runs", json=payload).json()
+        strict_run = client.post("/api/v1/runs", json={**payload, "chain_assumption": "strict"}).json()
+        assert default_run["aggregate_status"] != "BLOCKED"
+        assert strict_run["aggregate_status"] == "BLOCKED"
+        assert "CHAIN_UNPROVEN" in strict_run["workloads"][0]["reasons"]
+        assert "coverage" in default_run and "coverage" in strict_run
+
+
 def test_simultaneous_same_key_has_one_result(tmp_path):
     with TestClient(create_app(tmp_path)) as client:
         def submit(_):

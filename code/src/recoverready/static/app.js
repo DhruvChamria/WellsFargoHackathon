@@ -370,9 +370,13 @@ function renderRun(run, focus = true) {
   banner.append(message, badge(run.aggregate_status));
   root.append(banner);
   if (previous?.scenario_id === run.scenario_id && previous.id !== run.id) {
-    root.append(element("p", "Previous run " + statusLabels[previous.aggregate_status] + " · estimated " +
-      seconds(previous.duration_bounds.nominal_s) + ". This run " + statusLabels[run.aggregate_status] +
-      " · estimated " + seconds(run.duration_bounds.nominal_s) + ".", "comparison"));
+    const coverageLabel = (coverage) => coverage.blocked > 0
+      ? coverage.scheduled + " of " + coverage.total + " scheduled · full recovery unavailable"
+      : "all " + coverage.total + " scheduled";
+    root.append(element("p", "Previous run " + statusLabels[previous.aggregate_status] + " · " +
+      coverageLabel(previous.coverage) + " · estimated " + seconds(previous.duration_bounds.nominal_s) +
+      " for scheduled work. This run " + statusLabels[run.aggregate_status] + " · " + coverageLabel(run.coverage) +
+      " · estimated " + seconds(run.duration_bounds.nominal_s) + " for scheduled work.", "comparison"));
   }
   if (run.schedule.length > 1) {
     const wave = element("section", "", "waves");

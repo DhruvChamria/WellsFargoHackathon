@@ -235,6 +235,7 @@ class RunResponse(BaseModel):
     workloads: list[WorkloadResult]
     schedule: list[str]
     duration_bounds: dict[str, int | None]
+    coverage: dict
     actions: list[str]
 
 
