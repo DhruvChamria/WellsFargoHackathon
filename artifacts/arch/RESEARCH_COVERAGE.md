@@ -14,9 +14,9 @@ Status definitions:
 | Concept | Status | Implementation Location |
 |---|---|---|
 | Separate evaluation of point trust, source route, and destination feasibility | Built | `engine.py` (`assess_point`, `assess_target`) |
-| Explicit recovery-point states (`TRUSTED`, `UNTRUSTED`, `EXPIRED`, `FAILED`, `CORRUPTED`, `UNVERIFIED`, `UNREACHABLE`) | Built | `engine.py` (`point_state`), rendered inline in `console/app.js` |
+| Explicit recovery-point states (`TRUSTED`, `UNTRUSTED`, `EXPIRED`, `FAILED`, `CORRUPTED`, `UNVERIFIED`, `UNREACHABLE`) | Built | `engine.py` (`point_state`), rendered inline in `RecoveryPoints.jsx` |
 | Compromise, corruption, and deletion cutoffs (newest is not safest) | Built | `AFTER_COMPROMISE`, `AFTER_CORRUPTION`, `AFTER_DELETION`, `overrides.incident` |
-| Explicit safety-over-recency RPO penalty (`extra_rpo_cost_s`) | Built | `insights.py` (`baseline_newest_first`), `reports.py`, `console/app.js` |
+| Explicit safety-over-recency RPO penalty (`extra_rpo_cost_s`) | Built | `insights.py` (`baseline_newest_first`), `reports.py`, `RecoveryAnalysis.jsx` |
 | Configurable retention boundary (`expired_at_limit` vs `usable_at_limit`) | Built | `policy.retention_boundary` in `models.py` and `engine.py` |
 | Explicit handling of `isolated_copy` and `replicated` ambiguity | Built | `policy.isolated_copy`, `policy.replicated_copy`, `unlocated_replicas` (assumptions explicitly labelled) |
 | Incremental backup chain unproven (`strict` vs `assumed_complete`) | Built | `CHAIN_UNPROVEN`, `chain_assumed` headline qualifier, `insights.chain` |
@@ -58,7 +58,7 @@ Status definitions:
 | Analytical PERT 3-point RTO breach probability ($P(T > \text{RTO})$) | Built | `insights.pert_risk` (stdlib `math.erfc`, configurable uncertainty bands explicitly labelled as model assumptions) |
 | Dependency-graph CPM backward-pass slack/float | Built | `insights.cpm_slack` (`free_float_s`, `total_float_s`, `on_critical_path`, scoped to `dependency_graph_only`) |
 | Closed-form minimal counterfactual recourse (Wachter et al. 2017) | Built | `insights.minimal_recourse` (exact ceiling Mbps for nominal RTO and clean `MET`, verified via `transfer_seconds()`) |
-| Queue-blame tracing (`queued_behind`) and downstream delay propagation (`dependent_delays`) | Built | `insights.queued_behind`, `engine.py` (`dependent_delays`), `reports.py`, `console/app.js` |
+| Queue-blame tracing (`queued_behind`) and downstream delay propagation (`dependent_delays`) | Built | `insights.queued_behind`, `engine.py` (`dependent_delays`), `reports.py`, `RecoveryAnalysis.jsx` |
 | Criticality vs earliest-deadline ordering after safety gates | Built | `policy.ordering` (`criticality` / `earliest_deadline`) |
 | Business settlement deadline separate from technical RTO | Built | `overrides.deadlines`, `data/extensions/deadlines.csv`, `settlement-deadline` drill |
 | Protection drift (missed backup intervals against policy cadence) | Built | `insights.protection_drift`, `analysis.policy_gaps` |
@@ -76,7 +76,7 @@ Status definitions:
 | Nine cyber-recovery failure modes checklist (`FM01`–`FM09`) | Built | `insights.failure_mode_checklist` (three infrastructure-only modes explicitly marked `NOT_ASSESSED`) |
 | Identity-first recovery sequencing | Built | Dependency waves and scenario `RR-IDENTITY` |
 | External third-party provider outage separating technical recovery from business readiness | Built, Simulated | `overrides.services.third_party`, `third-party` drill |
-| Portfolio readiness rolled up by tier (`by_tier`) with 30-day rehearsal staleness | Built | `readiness.py` (`GET /api/v1/readiness`), rendered in `console/app.js` |
+| Portfolio readiness rolled up by tier (`by_tier`) with 30-day rehearsal staleness | Built | `readiness.py` (`GET /api/v1/readiness`), rendered in `ReadinessTools.jsx` |
 | Ordered recovery runbook with reintegration gates | Built | `integrations.runbook` (`GET /api/v1/runs/{id}/runbook`) |
 | Mock CMDB, backup platform, monitoring, and ticketing APIs | Simulated | `integrations.py` (`GET /api/v1/mock/*`) |
 | Large-scale concurrent recovery and 500-workload enterprise catalog generation | Built | `RR-CONCURRENT`, `recoverready.datagen` (`demo`..`enterprise` + `RR_DATASET`) |

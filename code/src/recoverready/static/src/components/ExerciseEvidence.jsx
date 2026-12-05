@@ -12,6 +12,10 @@ function MeasuredEvidence({ exercise, evidence }) {
     {evidence.error && <p className="error">{textFor(evidence.error)}</p>}
     {evidence.elapsed_s !== undefined && <p className="muted">{"Local exercise runtime " + evidence.elapsed_s.toFixed(2) + " s"}</p>}
     {evidence.backup && <p className="muted">{"restic repository checked · Snapshot " + evidence.backup.snapshot_id.slice(0, 12)}</p>}
+    {evidence.entropy_screen && <p className="muted">
+      Structured file entropy screen · maximum {evidence.entropy_screen.max_entropy_bits} bits/byte
+      · threshold {evidence.entropy_screen.threshold_bits} bits/byte · {evidence.entropy_screen.files_checked} files checked
+    </p>}
     <details open>
       <summary>{checks.filter(item => item.passed).length + " of " + checks.length + " checks passed"}</summary>
       <EvidenceTable labels={["Check", "Expected", "Observed", "Result"]} caption="Independent validation">

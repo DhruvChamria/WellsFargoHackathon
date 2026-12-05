@@ -17,6 +17,7 @@ import pytest
 import uvicorn
 
 from recoverready.app import create_app
+from recoverready.backup import discover_restic
 
 
 if os.environ.get("RR_RUN_FULL_STACK") != "1":
@@ -112,8 +113,8 @@ def browser():
 
 
 @contextmanager
-def checked_page(browser):
-    page = browser.new_page(reduced_motion="reduce", accept_downloads=True)
+def checked_page(browser, *, reduced_motion="reduce", viewport=None):
+    page = browser.new_page(reduced_motion=reduced_motion, viewport=viewport, accept_downloads=True)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     try:
@@ -144,6 +145,10 @@ def test_01_health_catalog_and_initial_render(stack, browser):
     status, about, _ = call(simulator.origin, "/")
     assert status == 200 and about["service"] == "RecoverReady API"
     assert call(simulator.origin, "/assets/app.js")[0] == 404
+    assert call(origin, "/health")[0] == 200
+    assert "/api/v1/runs" in call(origin, "/openapi.json")[1]["paths"]
+    for path in ("/console/assets/app.js", "/console/assets/styles.css", "/assets/app.js", "/design", "/field-report"):
+        assert call(origin, path)[0] == 404
     with checked_page(browser) as page:
         with page.expect_response(lambda response: response.url.endswith("/api/v1/catalog")) as catalog:
             page.goto(origin)
@@ -151,6 +156,7 @@ def test_01_health_catalog_and_initial_render(stack, browser):
         expected = catalog.value.json()
         expect(page.get_by_label("Incident scenario")).to_have_value(expected["defaults"]["scenario_id"])
         expect(page.get_by_text("1 of 1 selected")).to_be_visible()
+        assert page.locator("nav a").all_text_contents() == ["Field Report"]
         expect(page.locator("#total-workloads")).to_have_text(str(expected["organizer_counts"]["workloads"]))
         expect(page.locator("#chain-assumption")).to_have_value("strict")
 
@@ -178,6 +184,9 @@ def test_03_read_saved_run_and_download_report(stack, browser):
     with checked_page(browser) as page:
         page.goto(origin + "/?run=" + saved["id"])
         expect(page.get_by_role("heading", name="Recovery order")).to_be_visible()
+        page.goto(origin + "/console?run=" + saved["id"])
+        expect(page).to_have_url(origin + "/?run=" + saved["id"])
+        expect(page.get_by_role("heading", name="Recovery order")).to_be_visible()
         expect(page.get_by_role("region", name="Recovery decisions by workload")).to_contain_text("Kubernetes inventory service")
         with page.expect_download() as event:
             page.get_by_role("link", name="Download report").click()
@@ -203,9 +212,12 @@ def test_04_replan_snapshot_with_overrides_and_replay_dataset(stack, browser):
         assert changed["id"] != baseline["id"]
         assert changed["dataset"]["id"] == "replay_baseline"
         assert changed["workloads"][0]["completion_s"] > baseline["workloads"][0]["completion_s"]
-        expect(page.locator(".comparison")).to_contain_text("Previous run")
+        expect(page.get_by_role("region", name="Compare with previous run")).to_contain_text("Previous run")
         page.reload()
         expect(page.get_by_role("link", name="Download report")).to_have_attribute("href", f"/api/v1/runs/{changed['id']}/report")
+        expect(page.get_by_label("Input catalog")).to_have_value("replay_baseline")
+        page.get_by_text("Change recovery assumptions", exact=True).click()
+        expect(page.get_by_label("Mbps", exact=True)).to_have_value("1")
     assert call(origin, "/api/v1/runs/" + baseline["id"])[1] == baseline
 
 
@@ -329,3 +341,184 @@ def test_10_same_origin_and_recovery_after_real_api_outage(stack, browser):
         expect(page.get_by_role("button", name="Plan recovery")).to_be_enabled()
         plan(page)
         assert not cors_errors
+
+
+def select_identity(page, dataset):
+    page.get_by_label("Input catalog").select_option(dataset)
+    expect(page.get_by_label("Input catalog")).to_have_value(dataset)
+    page.get_by_label("Incident scenario").select_option("SCN002")
+    for checkbox in page.locator('input[name="affected"]').all():
+        checkbox.set_checked(checkbox.get_attribute("value") == "WL009")
+    page.get_by_text("Change recovery assumptions", exact=True).click()
+    page.get_by_label("Archive incremental chain").select_option("assumed_complete")
+
+
+def test_identity_replay_and_host_shortfall_from_homepage(stack, browser):
+    _, origin = stack
+    with checked_page(browser) as page:
+        page.goto(origin)
+        select_identity(page, "replay_baseline")
+        baseline = plan(page)
+        first = baseline["workloads"][0]
+        assert (first["point_id"], first["loss_s"], first["completion_s"]) == ("RP00733", 420, 3020)
+        expect(page.locator(".run-header")).to_contain_text(baseline["dataset"]["archive_sha256"])
+
+        page.get_by_label("Input catalog").select_option("replay_integrity_failed")
+        expect(page.get_by_label("Input catalog")).to_have_value("replay_integrity_failed")
+        replay = plan(page)
+        assert replay["effective_inputs"]["request"]["workload_ids"] == ["WL009"]
+        assert replay["effective_inputs"]["request"]["chain_assumption"] == "assumed_complete"
+        replaced = replay["workloads"][0]
+        assert (replaced["point_id"], replaced["loss_s"], replaced["completion_s"]) == ("RP00735", 1500, 3020)
+        assert replaced["insights"]["baseline_newest_first"]["extra_rpo_cost_s"] == 1080
+        assert replay["dataset"]["archive_sha256"] != baseline["dataset"]["archive_sha256"]
+        expect(page.locator(".run-header")).to_contain_text(replay["dataset"]["archive_sha256"])
+        comparison = page.get_by_role("region", name="Compare with previous run")
+        expect(comparison).to_contain_text("Cross-catalog replay")
+        expect(comparison).to_contain_text("50 min 20 s → 50 min 20 s · Unchanged")
+        expect(comparison).to_contain_text("RPO loss 7 min → 25 min")
+        expect(page.locator(".backup-choice")).to_contain_text("Newest backup RP00733 · Integrity check failed")
+        expect(page.locator(".backup-choice")).to_contain_text("Extra RPO cost of skipping this copy · 18 min")
+
+        page.get_by_label("Target", exact=True).select_option("TGT003")
+        expect(page.get_by_label("Repository free GB")).to_have_value("")
+        page.get_by_label("Host free GB").fill("100")
+        blocked = plan(page)
+        request = blocked["effective_inputs"]["request"]
+        override = request["overrides"]["targets"]["TGT003"]
+        assert override["host_available_gb"] == 100 and override["available_gb"] is None
+        assert blocked["aggregate_status"] == "BLOCKED"
+        assert blocked["workloads"][0]["host_shortfalls"][0]["shortfall_bytes"] == 50_000_000_000
+        expect(page.locator(".finding")).to_contain_text("150 GB required")
+        expect(page.locator(".finding")).to_contain_text("50 GB short")
+        expect(page.locator(".finding")).to_contain_text("Free or provision space on the destination host")
+        expect(page.locator(".finding")).to_contain_text("Mobile Banking sign-in and balance lookup")
+        expect(comparison).to_contain_text("Full-run timing comparison is unavailable")
+
+        page.get_by_label("Host free GB").fill("")
+        page.get_by_label("Mbps", exact=True).fill("400")
+        slower = plan(page)
+        assert slower["workloads"][0]["completion_s"] == 4520
+        page.get_by_label("Target", exact=True).select_option("TGT001")
+        expect(page.get_by_label("Mbps", exact=True)).to_have_value("")
+        page.get_by_label("Input catalog").select_option("organizer")
+        expect(page.get_by_label("Input catalog")).to_have_value("organizer")
+        expect(page.get_by_label("Host free GB")).to_have_value("")
+        page.get_by_label("Incident scenario").select_option("FX-RANSOMWARE")
+        cyber = plan(page)
+        assert cyber["workloads"][0]["point_id"] is not None
+        assert any(point["reasons"] for point in cyber["workloads"][0]["decisions"])
+        expect(page.locator(".backup-choice")).to_contain_text("Newest backup")
+        page.get_by_label("Incident scenario").select_option("FX-COMPONENT-DOWN")
+        component = plan(page)
+        assert component["coverage"]["blocked"] > 0
+        expect(page.get_by_text("full recovery unavailable", exact=False).first).to_be_visible()
+
+
+def test_advanced_controls_and_tools_on_mobile_keyboard(stack, browser):
+    _, origin = stack
+    with checked_page(browser, reduced_motion="no-preference", viewport={"width": 375, "height": 812}) as page:
+        page.goto(origin)
+        page.keyboard.press("Tab")
+        expect(page.get_by_role("link", name="Skip to content")).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(page.locator("main")).to_be_focused()
+
+        assumptions = page.get_by_text("Change recovery assumptions", exact=True)
+        assumptions.focus()
+        page.keyboard.press("Enter")
+        advanced = page.get_by_text("Incident cutoffs, shared services and decision policy", exact=True)
+        advanced.focus()
+        page.keyboard.press("Enter")
+        page.get_by_label("DNS unavailable").check()
+        page.get_by_label("Encryption key service unavailable").check()
+        page.get_by_label("Corruption began").fill("2026-11-25T11:56:00Z")
+        page.get_by_label("Business deadline for this workload (min)").fill("25")
+        page.get_by_label("Queue order after safety checks").select_option("earliest_deadline")
+        page.get_by_label("Extra working space (%)").fill("25")
+        page.get_by_label("Concurrent link sharing").select_option("fair_share")
+        page.get_by_label("Restore locality factor").select_option("0.75")
+
+        tools = page.get_by_text("Readiness tools", exact=True)
+        tools.focus()
+        page.keyboard.press("Enter")
+        with page.expect_response(lambda response: response.url.endswith("/api/v1/compare")) as compare:
+            page.get_by_role("button", name="Compare strategies").press("Enter")
+        payload = compare.value.request.post_data_json
+        assert payload["overrides"] == {
+            "targets": {"FX-VAULT": {"dns_available": False}}, "services": {"key_service": False},
+            "incident": {"corruption_time": "2026-11-25T11:56:00Z"}, "deadlines": {"FX-LINUX": 25},
+        }
+        assert payload["policy"]["ordering"] == "earliest_deadline"
+        assert payload["policy"]["staging_overhead"] == 0.25
+        assert payload["policy"]["bandwidth_sharing"] == "fair_share"
+        assert payload["policy"]["restore_locality_factor"] == 0.75
+        assert compare.value.status == 200
+        expect(page.get_by_role("table", name="Same inputs, different planning rules")).to_be_visible()
+
+        page.route("**/api/v1/readiness", lambda route: route.abort(), times=1)
+        page.get_by_role("button", name="Portfolio readiness").press("Enter")
+        expect(page.locator(".readiness-tools").get_by_role("alert")).to_contain_text("Could not connect to the simulator")
+        with page.expect_response(lambda response: response.url.endswith("/api/v1/readiness")) as received:
+            page.get_by_role("button", name="Retry tool").press("Enter")
+        assert received.value.status == 200 and received.value.json()["summary"]["workloads"] == 20
+        expect(page.get_by_role("heading", name="Portfolio readiness", exact=False)).to_be_focused()
+        expect(page.get_by_role("table", name="Readiness by tier")).to_be_visible()
+        expect(page.get_by_role("table", name="Readiness by workload")).to_be_visible()
+
+        with page.expect_response(lambda response: response.url.endswith("/api/v1/audit/verify")) as audit:
+            page.get_by_role("button", name="Verify evidence chain").press("Enter")
+        assert audit.value.json()["intact"] is True
+        expect(page.get_by_text("Every stored record matches the chain.", exact=False)).to_be_visible()
+
+        page.get_by_label("Fault drill", exact=True).select_option("record-deletion")
+        with page.expect_response(lambda response: response.url.endswith("/api/v1/drills/record-deletion")) as drill:
+            page.get_by_role("button", name="Run fault drill").press("Enter")
+        assert drill.value.request.post_data_json == {"variant": "failure"}
+        assert drill.value.json()["evidence"] == "SIMULATED_IN_MEMORY"
+        expect(page.get_by_text("Simulated in memory on seeded synthetic data.")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
+
+        run = plan(page)
+        assert run["aggregate_status"] == "BLOCKED"
+        assert run["coverage"]["scheduled"] == 0
+        expect(page.get_by_role("heading", name="Recovery decision")).to_be_focused()
+        expect(page.get_by_text("Recovery plan complete. Blocked.")).to_be_attached()
+        assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
+
+
+def test_approved_file_and_sqlite_exercises_and_downloads(stack, browser):
+    if not discover_restic():
+        if os.environ.get("RR_REQUIRE_RESTIC") == "1":
+            pytest.fail("The live exercise suite requires restic.")
+        pytest.skip("restic is unavailable.")
+    _, origin = stack
+    with checked_page(browser) as page:
+        page.goto(origin)
+        for scenario, workload in [("FX-DELETION", "FX-LINUX"), ("FX-DB-CORRUPTION", "FX-DB")]:
+            page.get_by_label("Incident scenario").select_option(scenario)
+            run = plan(page)
+            article = page.locator("#result-" + workload)
+            exercise = article.get_by_role("button", name="Run exercise", exact=True)
+            expect(exercise).to_be_disabled()
+            article.get_by_label("Approve use of the isolated synthetic fixture").check()
+            with page.expect_response(lambda response: response.url.endswith("/api/v1/exercises")) as accepted:
+                exercise.click()
+            assert accepted.value.status == 202
+            assert accepted.value.request.post_data_json == {"run_id": run["id"], "workload_id": workload, "approved": True}
+            key = accepted.value.request.headers["idempotency-key"]
+            evidence_url = accepted.value.json()["evidence_url"]
+            expect(article.get_by_role("heading", name="Measured exercise evidence")).to_be_visible(timeout=60_000)
+            evidence = call(origin, evidence_url)[1]
+            assert evidence["status"] == "PASSED" and all(item["passed"] for item in evidence["checks"])
+            assert call(origin, "/api/v1/exercises", accepted.value.request.post_data_json,
+                        headers={"Idempotency-Key": key})[0] == 200
+            with page.expect_download() as evidence_file:
+                article.get_by_role("link", name="Download evidence JSON").click()
+            assert json.loads(Path(evidence_file.value.path()).read_text(encoding="utf-8"))["id"] == evidence["id"]
+            with page.expect_download() as report_file:
+                page.get_by_role("link", name="Download report").click()
+            assert evidence["id"] in Path(report_file.value.path()).read_text(encoding="utf-8")
+        with page.expect_download() as runbook_file:
+            page.get_by_role("link", name="Download ordered runbook").click()
+        assert json.loads(Path(runbook_file.value.path()).read_text(encoding="utf-8"))["run_id"] == run["id"]

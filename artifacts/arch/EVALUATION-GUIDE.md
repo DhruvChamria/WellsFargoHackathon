@@ -32,7 +32,7 @@ This document maps every Expected Outcome, Core Requirement, and Scoring Criteri
 - **Modular package:** 29 focused Python modules (6,198 lines) under `code/src/recoverready/` with strict Pydantic v2 models (`models.py`) and zero circular coupling.
 - **API-first contract (`app.py`, `INTEGRATION.md`):** 20 versioned `/api/v1/*` routes + `/health`, `/openapi.json`, `/console`, idempotency keys, pagination, HTML/JSON report exports, and 4 mock enterprise endpoints.
 - **DBMS and caching engineering (`store.py`, `cache.py`):** WAL-tuned thread-local pooled SQLite (schema v3, 32 MiB page cache, 128 MiB mmap, 6 secondary/partial indexes, `json_valid` triggers, single-query `LEFT JOIN` audit verification) paired with a thread-safe bounded content-addressed `LRUCache` with single-flight miss coalescing and parallel `ThreadPoolExecutor` comparisons.
-- **Single-container reproducible build:** Multi-stage `Dockerfile` builds Next.js 16.5 Field Report + FastAPI + Recovery Console + Debian `restic`, passing `bash .github/scripts/self-check.sh` (**160 passed, 1 skipped** under `--network=none`, HTTP `8080` healthy).
+- **Single-container reproducible build:** Multi-stage `Dockerfile` builds Next.js 16.5 Field Report + FastAPI + Debian `restic`, passing `bash .github/scripts/self-check.sh` (**160 passed, 1 skipped** under `--network=none`, HTTP `8080` healthy).
 
 ### 1.4 Security, Privacy, and Safe-Simulation Guardrails (15%)
 - **Five explicit guardrails (`engine.guardrails`):** Immutability, isolation, least privilege, approved recovery point, and separation from production evaluated per workload.
@@ -43,7 +43,7 @@ This document maps every Expected Outcome, Core Requirement, and Scoring Criteri
 ### 1.5 User Experience and Clarity for Engineers and Application Owners (10%)
 - **Dual-audience interfaces on one port (`8080`):**
   - **Field Report (`/`):** Clean React/Next.js decision interface focused on workload owners, replay comparisons, impact summaries, and downloadable reports.
-  - **Full Recovery Console (`/console`):** Engineering workbench exposing all 8 policy knobs, strategy comparison, counterfactual bottleneck attribution, `by_tier` portfolio readiness with staleness, failure drills, audit-chain verification, and inline `point.state` decision tables.
+  - Field Report also exposes decision policy, strategy comparison, bottleneck attribution, tier readiness with staleness, fault drills, evidence-chain verification, and inline `point.state` decision tables.
 - **Actionable reporting (`reports.py`):** Escaped HTML management summary naming the synthetic action owner, customer journey at risk, exact blocker or RTO headroom, next action, and collapsible engineering appendix.
 
 ### 1.6 Business Value, Scalability, and Feasibility for Enterprise Adoption (10%)
@@ -62,7 +62,7 @@ This document maps every Expected Outcome, Core Requirement, and Scoring Criteri
 | Outcome 3 / Req 9 | Seeded synthetic data (1–5 GB, 20–50 GB, mixed content, integrity markers) | `fixtures.py` (`tiny`, `small` 1 GB, `small_5gb` 5 GB, `medium` 20 GB, `large_50gb` 50 GB) + `datagen/` (`demo`..`enterprise`, `test_datagen.py`, `test_fixtures.py`, `artifacts/evidence/fixture-scale.json`) |
 | Outcome 4 / Req 10 | >= 5 failure scenarios, dynamic non-hardcoded outputs | 15 scenarios + 13 drills + live overrides (`test_engine.py`, `test_research.py`) |
 | Outcome 5 / Req 12 | RPO, 6-phase RTO, sequence, capacity, transfer volume, concurrency, bottlenecks | `schedule.py`, `engine.py`, `insights.py`, `comparison.py`, `test_schedule.py`, `test_hardening.py` |
-| Req 11 | Display points as trusted, untrusted, expired, failed, or corrupted | `engine.point_state`, `console/app.js`, `test_point_states_cover_the_required_labels` |
+| Req 11 | Display points as trusted, untrusted, expired, failed, or corrupted | `engine.point_state`, `RecoveryPoints.jsx`, `test_point_states_cover_the_required_labels` |
 | Req 13 | Dependency-aware sequencing and circular dependency detection | `schedule.cycle_paths` (iterative Tarjan SCC), `RR-CYCLE`, `RR-IDENTITY`, `test_r04_cycle_shows_path_and_blocks_dependents`, `test_iterative_cycle_paths_handles_1500_node_chain` |
 | Outcome 6 / Req 14 | >= 2 controlled recoveries with retained evidence and MET/AT_RISK/FAILED/BLOCKED verdicts | `exercises.py` (30 Linux, 12 SQLite, 12 Kubernetes checks), `test_exercises.py`, `artifacts/evidence/{file,database,ransomware,identity-replay}.json` |
 | Req 15 | Five guardrails (immutability, isolation, least privilege, approved points, production separation) | `engine.guardrails`, `app.GuardRequests`, `backup.py`, `fixtures.under`, `test_api.py` |

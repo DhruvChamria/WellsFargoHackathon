@@ -21,8 +21,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000` for Field Report or `http://localhost:3000/design`
-for the design system. Run `npm run build` and `npm start` to serve a production build.
+Open `http://localhost:3000/` for Field Report. The component gallery at `/design` is only available in development. For the production launch use `docker compose up --build` from the repository root. Saved links at `/console?run=…` redirect to Field Report.
 
 ## Live integration tests
 

@@ -39,10 +39,10 @@ RecoverReady separates recovery confidence into three explicit, non-conflated la
 
 ![RecoverReady system architecture](artifacts/arch/architecture.svg)
 
-A single multi-stage non-root Docker container (`Dockerfile`, UID `10001:10001`) runs `recoverready.serve`, publishing both interfaces on port `8080`:
+A single multi-stage non-root Docker container (`Dockerfile`, UID `10001:10001`) runs `recoverready.serve`, publishing Field Report on loopback port `8080`:
 
-- **Field Report UI (`/` and `/design`):** Next.js 16.5 / React 19.3 application proxying same-origin `/api/v1/*` requests to FastAPI on loopback `127.0.0.1:8081`.
-- **Full Recovery Console (`/console`):** Static HTML/JS console exposing all policy controls, strategy comparisons, counterfactual bottleneck attribution, portfolio readiness tier rollups, in-memory drills, and audit-chain verification.
+- **Field Report UI (`/`):** Next.js 16.5 / React 19.3 application proxying same-origin `/api/v1/*` requests to FastAPI on loopback `127.0.0.1:8081`.
+- **Reviewer workflow:** Configure the incident and catalog, then open **Change recovery assumptions** or **Readiness tools** on the same page. Existing `/console?run=<id>` links redirect to `/?run=<id>`.
 - **Deterministic Backend (29 Python modules, 6,198 lines):** FastAPI + content-addressed single-flight `LRUCache` (`cache.py`) + deterministic planner/scheduler/analytics + WAL-tuned pooled SQLite (`store.py`, schema v3, 6 indexes, `result + decisions` SHA-256 audit chain) + allowlisted Debian-packaged `restic`.
 
 See [artifacts/arch/architecture.md](artifacts/arch/architecture.md) for the complete module breakdown and topology diagram ([artifacts/arch/topology.svg](artifacts/arch/topology.svg)).
@@ -54,12 +54,12 @@ See [artifacts/arch/architecture.md](artifacts/arch/architecture.md) for the com
 | Capability | Where to Inspect or Run |
 |---|---|
 | 15 recovery scenarios (5 organizer `SCN001`–`SCN005`, 6 fixture `FX-*`, 4 overlay `RR-*`) | UI scenario selector or `POST /api/v1/runs` |
-| 13 seeded in-memory failure drills (`pod-loss`, `vm-loss`, `log-chain`, `payment-replay`, `settlement-deadline`, etc.) | `/console` Drills panel or `GET /api/v1/drills`, `POST /api/v1/drills/{name}` |
-| Strategy comparison (5 baselines), 6 what-would-help reruns, counterfactual bottleneck attribution, 4 minimum viable missions | `/console` Compare Strategies or `POST /api/v1/compare` |
-| Portfolio readiness with `by_tier` (`tier_1`/`tier_2`/`tier_3`) readiness percentage and 30-day rehearsal staleness | `/console` Portfolio Readiness or `GET /api/v1/readiness` |
+| 13 seeded in-memory failure drills (`pod-loss`, `vm-loss`, `log-chain`, `payment-replay`, `settlement-deadline`, etc.) | Field Report → Readiness tools → Fault drill or `GET /api/v1/drills`, `POST /api/v1/drills/{name}` |
+| Strategy comparison (5 baselines), 6 what-would-help reruns, counterfactual bottleneck attribution, 4 minimum viable missions | Field Report → Readiness tools → Compare strategies or `POST /api/v1/compare` |
+| Portfolio readiness with `by_tier` (`tier_1`/`tier_2`/`tier_3`) readiness percentage and 30-day rehearsal staleness | Field Report → Readiness tools → Portfolio readiness or `GET /api/v1/readiness` |
 | Controlled rehearsals with 3-layer proof (30 Linux checks, 12 SQLite checks, 12 Kubernetes checks) | Approve and run on `FX-LINUX`, `FX-DB`, or `FX-KUBE`, or `POST /api/v1/exercises` |
 | Management summary + engineering HTML report and ordered recovery runbook | `GET /api/v1/runs/{id}/report` and `GET /api/v1/runs/{id}/runbook` |
-| Tamper-evident append-only SHA-256 audit chain (`result_json` + `decisions_json`) | `GET /api/v1/audit/verify` |
+| Tamper-evident append-only SHA-256 audit chain (`result_json` + `decisions_json`) | Field Report → Readiness tools → Verify evidence chain or `GET /api/v1/audit/verify` |
 | Mock enterprise integration endpoints (CMDB, backup platform, monitoring, tickets) | `GET /api/v1/mock/{cmdb,backup-platform,monitoring,tickets/{run_id}}` |
 | Seeded synthetic payload generator (`tiny` 4 MiB, `small` 1 GB, `small_5gb` 5 GB, `medium` 20 GB, `large_50gb` 50 GB) | `python -m recoverready.cli fixtures --preset small_5gb --seed 10` |
 | Seeded enterprise catalog generator (`demo` 6 .. `enterprise` 500 workloads + 8 `data/extensions/*.csv`) | `python -m recoverready.datagen generate --seed 7 --profile enterprise --out /tmp/rr-ds` |
@@ -76,7 +76,9 @@ For a complete rubric-by-rubric walkthrough (Outcomes 1–7, Core Requirements 8
 docker compose up --build
 ```
 
-Open `http://127.0.0.1:8080` for Field Report, `http://127.0.0.1:8080/console` for the full Recovery Console, `http://127.0.0.1:8080/health` for health/DB/cache diagnostics, and `http://127.0.0.1:8080/api/v1/catalog` for the catalog API.
+Open `http://127.0.0.1:8080/` for Field Report. Compose publishes one loopback port. The health check is at `/health` and the catalog is at `/api/v1/catalog`.
+
+For the reviewer replay, select the **Identity replay baseline**, **Primary Data Center Failure** (`SCN002`), **Identity Services** alone (`WL009`), and **Forecast**. Changing just the catalog to the integrity-failure replay adds 18 minutes of estimated data loss and leaves the nominal completion at 50 minutes 20 seconds. The [live demo instructions](artifacts/demo/DEMO.md) cover the host-space shortage, lower bandwidth, ransomware decision, and the approved file and SQLite exercises.
 
 ### 2. Run the Official Offline Submission Self-Check
 
@@ -120,7 +122,7 @@ Generated `datagen` directories live exclusively under the caller-specified `--o
 
 ## Testing, Benchmarks, and Verification
 
-- **Offline automated test suite (`code/test/`):** **160 passed, 1 skipped** in `~16–20 s` inside Docker with `--network=none` and `RR_REQUIRE_RESTIC=1` across 13 test modules (plus 10 opt-in Playwright full-stack browser tests in `test_full_stack.py` when `RR_RUN_FULL_STACK=1`):
+- **Offline automated test suite (`code/test/`):** **160 passed, 1 skipped** inside Docker with `--network=none` and `RR_REQUIRE_RESTIC=1` across 13 test modules (plus 13 opt-in Playwright full-stack browser tests in `test_full_stack.py` when `RR_RUN_FULL_STACK=1`):
   - `test_research.py` (64), `test_engine.py` (35), `test_datagen.py` (21), `test_api.py` (11), `test_hardening.py` (9, including 300 randomized schedule invariant fuzz plans across `exclusive_lane` and `fair_share`), `test_replay_catalogs.py` (4), `test_catalog.py` (3), `test_fixtures.py` (3), `test_protection.py` (3), `test_backup.py` (2), `test_exercises.py` (2), `test_schedule.py` (2), `test_reports.py` (1).
 - **Measured 5 GB payload benchmark (`small_5gb`, 5,000,000,000 bytes x 2 versions = 10 GB on disk):** Parallel 4-thread build and independent SHA-256 rehash completed in `27.68 s`; parallel 5 GB seal verification completed in `2.84 s` (~1.76 GB/s); $O(1)$-RAM streaming Shannon entropy screen completed in `4.62 ms`; scratch cleanup verified.
 - **Measured 500-workload enterprise catalog benchmark (`datagen` `enterprise` profile, 3,604 recovery points):** Dataset generation and ZIP write in `0.09 s`; catalog load and extension validation in `0.07 s`; scoped scenario plan in `4.7 ms` (full 500-affected stress plan `~440 ms`); parallel 19-simulation comparison in `10.9 ms`.
@@ -130,7 +132,7 @@ Generated `datagen` directories live exclusively under the caller-specified `--o
 ## Tech Stack and Dependencies
 
 - **Backend:** Python 3.12, FastAPI, Uvicorn, Pydantic v2 (`code/requirements.txt`, pinned via `code/constraints.txt`).
-- **Frontend:** Next.js 16.5 App Router, React 19.3 (`code/src/recoverready/static/package.json`), and zero-build HTML/CSS/JS Recovery Console (`code/src/recoverready/console/`).
+- **Frontend:** Next.js 16.5 App Router, React 19.3 (`code/src/recoverready/static/package.json`) and the Field Report design system.
 - **Persistence and Backup:** SQLite 3 (WAL mode, 6 indexes, append-only SHA-256 audit chain) and Debian-packaged `restic`.
 - **Configuration:** All runtime and simulation constants are documented in [.env.example](.env.example).
 
@@ -141,7 +143,7 @@ Generated `datagen` directories live exclusively under the caller-specified `--o
 - Synthetic data only; zero production credentials, endpoints, or destructive actions.
 - `restic` invocations are strictly allowlisted (`init`, `backup`, `snapshots`, `check --read-data`) with an app-owned random password file; no restore subcommand is exposed.
 - Non-root container user (`10001:10001`), symlink/reparse-point path rejection, explicit rehearsal approval flag, single-active-exercise DB uniqueness constraint, strict HTTP CSP/origin/JSON/size guards, and HTML-escaped report rendering.
-- Known boundaries (documented openly): loopback-only console with no user authentication; modeled isolation/immutability attributes on enterprise catalog workloads; tamper-evident (not admin-proof) local audit chain.
+- Known boundaries (documented openly): loopback-only application with no user authentication; modeled isolation/immutability attributes on enterprise catalog workloads; tamper-evident (not admin-proof) local audit chain.
 
 ---
 

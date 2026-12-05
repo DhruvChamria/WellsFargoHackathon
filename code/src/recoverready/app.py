@@ -1,4 +1,4 @@
-"""Offline FastAPI console and versioned JSON API."""
+"""Offline FastAPI versioned JSON API."""
 
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -30,8 +30,6 @@ from .reports import report_html
 from .store import ExerciseBusy, KeyConflict, Store, digest_payload
 
 LOG = logging.getLogger(__name__)
-STATIC = Path(__file__).parent / "static"
-CONSOLE = STATIC.with_name("console")
 API = "/api/v1"
 MAX_BODY = 65536
 IDEMPOTENCY_KEY = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -247,33 +245,11 @@ def create_app(state_dir: Path | None = None, restic_binary: str | None = None) 
 
     @app.get("/", include_in_schema=False)
     def home():
-        page = STATIC / "index.html"
-        if not page.is_file():
-            return JSONResponse({"service": "RecoverReady API", "health": "/health", "api_schema": "/openapi.json"})
-        return HTMLResponse(page.read_text(encoding="utf-8"))
-
-    @app.get("/console", response_class=HTMLResponse, include_in_schema=False)
-    def recovery_console():
-        return (CONSOLE / "index.html").read_text(encoding="utf-8")
-
-    @app.get("/console/assets/{name}", include_in_schema=False)
-    def console_asset(name: str):
-        media = {"app.js": "text/javascript", "styles.css": "text/css"}.get(name)
-        if media is None:
-            error(404, "ASSET_NOT_FOUND", "This asset is unavailable.")
-        return Response((CONSOLE / name).read_bytes(), media_type=media)
+        return JSONResponse({"service": "RecoverReady API", "health": "/health", "api_schema": "/openapi.json"})
 
     @app.get("/favicon.ico", include_in_schema=False)
     def favicon():
         return Response(status_code=204)
-
-    @app.get("/assets/{name}", include_in_schema=False)
-    def asset(name: str):
-        media = {"app.js": "text/javascript", "styles.css": "text/css"}.get(name)
-        path = STATIC / name
-        if not media or not path.is_file():
-            error(404, "ASSET_NOT_FOUND", "This asset is unavailable.")
-        return Response(path.read_bytes(), media_type=media)
 
     @app.get("/health")
     def health():

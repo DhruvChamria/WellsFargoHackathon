@@ -28,8 +28,8 @@ if not exist "node_modules\.bin\next.cmd" (
     call npm.cmd ci --ignore-scripts --no-audit --no-fund
     if errorlevel 1 goto failed
 )
-powershell.exe -NoProfile -Command "try { $health = Invoke-RestMethod -Uri ($env:RR_API + '/health') -TimeoutSec 1; if ($health.store_ready -eq $true -and $health.catalog_version) { exit 0 } } catch {} exit 1"
-if errorlevel 1 call :start_api
+rem Start the API from this checkout even if another version is already running.
+call :start_api
 call :free_port RR_UI_PORT %RR_UI_PORT%
 set "RR_UI=http://127.0.0.1:%RR_UI_PORT%"
 set "NEXT_PUBLIC_API_BASE_URL=%RR_API%"

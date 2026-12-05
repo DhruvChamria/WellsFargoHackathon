@@ -29,9 +29,10 @@ export default function RecoveryPoints({ runId, workload, targetName, announce }
       {decisions.map(point => <DataRow key={point.point_id} values={[
         point.point_id + " · " + timeStamp(point.created),
         targetName(point.source_id),
-        point.reasons.map(textFor).join(". ") || "Approved by trust rules",
+        [point.state?.replaceAll("_", " "), point.reasons.map(code => textFor(code) + " (" + code + ")").join(". ") ||
+          "Approved by trust rules"].filter(Boolean).join(" · "),
         point.targets.map(item => targetName(item.target_id) + (item.reasons.length
-          ? " — " + item.reasons.map(textFor).join(", ") : " — eligible")).join(". ") || "Unavailable",
+          ? " — " + item.reasons.map(code => textFor(code) + " (" + code + ")").join(", ") : " — eligible")).join(". ") || "Unavailable",
       ]} />)}
     </EvidenceTable>
     {!workload.decision_count && <p className="muted">No candidate passed to evaluation.</p>}

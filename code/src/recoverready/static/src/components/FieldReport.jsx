@@ -13,6 +13,8 @@ export default function FieldReport() {
   const [catalogState, setCatalogState] = useState("loading");
   const [catalogError, setCatalogError] = useState("");
   const [catalogRetry, setCatalogRetry] = useState(0);
+  const [restoredRequest, setRestoredRequest] = useState(null);
+  const [catalogSwitch, setCatalogSwitch] = useState({ kind: "idle" });
   const [initialScenario, setInitialScenario] = useState("");
   const [runData, setRunData] = useState(null);
   const [planState, setPlanState] = useState({ kind: "idle" });
@@ -58,7 +60,13 @@ export default function FieldReport() {
         const id = restored && loaded.scenarios.some(scenario => scenario.id === restored.scenario_id)
           ? restored.scenario_id : loaded.defaults.scenario_id;
         setInitialScenario(id);
-        if (restored) setRunData({ run: restored, focus: false });
+        if (restored) {
+          setRestoredRequest({
+            ...restored.effective_inputs?.request,
+            workload_ids: restored.effective_inputs?.requested,
+          });
+          setRunData({ run: restored, focus: false });
+        }
         setCatalogState("ready");
       } catch (error) {
         if (current) { setCatalogError(error.message); setCatalogState("error"); }
@@ -99,6 +107,20 @@ export default function FieldReport() {
     }
   }
 
+  async function changeCatalog(id) {
+    setCatalogSwitch({ kind: "loading" });
+    try {
+      const next = await recoveryApi.catalog(id);
+      if (!next.scenarios.length) throw new Error("This catalog contains no scenarios.");
+      setCatalog(next);
+      setCatalogSwitch({ kind: "idle" });
+      return next;
+    } catch (error) {
+      setCatalogSwitch({ kind: "error", message: error.message, id });
+      return null;
+    }
+  }
+
   const retryCatalog = () => setCatalogRetry(value => value + 1);
   const catalogFeedback = catalogState === "empty" ? <Feedback kind="empty" title="No scenarios available"
     message="Load a scenario catalog in the simulator, then check again." label="Check for scenarios" action={retryCatalog} />
@@ -114,7 +136,8 @@ export default function FieldReport() {
       <header className="page-heading"><h1>Recovery field report</h1><p>Review usable backups, recovery time, and blockers for an incident.</p></header>
       <div className="layout">
         <IncidentPlanner catalog={catalog} defaultId={initialScenario} ready={ready} loading={catalogState === "loading"}
-          feedback={catalogFeedback} pending={pending} scenarioRef={scenarioField} submit={submit} />
+          feedback={catalogFeedback} pending={pending} scenarioRef={scenarioField} submit={submit}
+          restored={restoredRequest} changeCatalog={changeCatalog} catalogSwitch={catalogSwitch} />
         <section className="result" id="result" aria-labelledby="result-heading">
           <div className="result-title">
             <h2 id="result-heading" tabIndex={-1} ref={resultHeading}>Recovery decision</h2>
@@ -144,6 +167,7 @@ export default function FieldReport() {
           </dl>
           <details className="catalog" id="catalog-details" hidden={!ready}>
             <summary>Catalog source</summary><p id="catalog-provenance" className="muted">{catalog?.provenance}</p>
+            <p className="muted catalog-hash">{catalog?.dataset?.label} ? SHA-256 {catalog?.dataset?.archive_sha256}</p>
           </details>
         </section>
       </div>

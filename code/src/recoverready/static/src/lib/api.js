@@ -47,6 +47,12 @@ export const recoveryApi = {
   run: id => request(runPath(id)),
   decisions: (id, workloadId, offset) => request(runPath(id) + "/workloads/" + encodeURIComponent(workloadId) +
     "/decisions?offset=" + offset + "&limit=20"),
+  compare: payload => request(api + "/compare", payload),
+  readiness: () => request(api + "/readiness"),
+  drills: () => request(api + "/drills"),
+  drill: (name, variant) => request(api + "/drills/" + encodeURIComponent(name), { variant }),
+  verifyAudit: () => request(api + "/audit/verify"),
+  runbookUrl: id => runPath(id) + "/runbook",
   reportUrl: id => runPath(id) + "/report",
   exercises: id => request(runPath(id) + "/exercises"),
   createExercise: (runId, workloadId) => request(api + "/exercises",

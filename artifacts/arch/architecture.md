@@ -28,8 +28,8 @@ The submission builds as a single multi-stage Docker image (`Dockerfile`, non-ro
 
 At runtime, `recoverready.serve` (`code/src/recoverready/serve.py`) supervises two loopback-coordinated processes on a single published port (`8080`):
 
-1. **FastAPI Decision Service (`127.0.0.1:8081`, `app.py`):** Exposes the versioned `/api/v1/*` JSON API, HTML evidence reports, mock enterprise integration endpoints, `/health` diagnostics, and the full static Recovery Console at `/console`.
-2. **Next.js 16.5 / React 19.3 Field Report (`0.0.0.0:8080`, standalone Node 24 server built from `code/src/recoverready/static/`):** Serves the primary Field Report interface at `/` and `/design`, forwarding `/api/v1/*`, `/health`, and `/console` requests same-origin to `127.0.0.1:8081`.
+1. **FastAPI Decision Service (`127.0.0.1:8081`, `app.py`):** Exposes the versioned `/api/v1/*` JSON API, HTML evidence reports, mock enterprise integration endpoints, `/health` diagnostics, and the OpenAPI schema.
+2. **Next.js 16.5 / React 19.3 Field Report (`0.0.0.0:8080`, standalone Node 24 server built from `code/src/recoverready/static/`):** Serves Field Report at `/` with the catalog selector, recovery policies and readiness tools. It forwards `/api/v1/*`, `/health`, and `/openapi.json` to `127.0.0.1:8081` and redirects legacy saved-run links.
 
 ---
 
@@ -40,7 +40,7 @@ The Python backend comprises 29 modules (6,198 lines) organized by single respon
 | Module / Directory | Responsibility |
 |---|---|
 | `serve.py` | Single-container process supervisor running Uvicorn (`127.0.0.1:8081`) and standalone Next.js (`0.0.0.0:8080`) with clean `SIGTERM`/`SIGINT` teardown. |
-| `app.py` | FastAPI application, `GuardRequests` security middleware (CSP, origin check, JSON-only, duplicate-key rejection, 64 KiB body cap), idempotency-key handling, `RR_DATASET` catalog wiring, and `/console` + `/api/v1/*` routes. |
+| `app.py` | FastAPI application, `GuardRequests` security middleware (CSP, origin check, JSON-only, duplicate-key rejection, 64 KiB body cap), idempotency-key handling, `RR_DATASET` catalog wiring, and `/api/v1/*` routes. |
 | `cache.py` | Thread-safe bounded content-addressed `LRUCache` keyed by `(catalog.version, request_sha256)` with defensive deep copies and single-flight per-key lock coalescing (`get_or_compute`). |
 | `models.py` | Strict Pydantic v2 request/response contracts and frozen dataclasses for `Catalog`, `Workload`, `Policy`, `Job`, `Point`, `Target`, `Scenario`, and `PlanPolicy` (8 configurable policy knobs). |
 | `catalog.py` + `data/overlay-v1.json` | Read-only ZIP loader (`docs/Data and FAQs/data.zip` or `RR_DATASET` override), schema validation, SHA-256 catalog versioning, optional `data/extensions/*.csv` ingestion (`apply_extensions`), and synthetic fixture/scenario overlay. |
@@ -59,7 +59,7 @@ The Python backend comprises 29 modules (6,198 lines) organized by single respon
 | `store.py` | WAL-tuned, thread-local pooled SQLite store (schema v3, 32 MiB page cache, 128 MiB mmap, 6 secondary/partial indexes, `json_valid` triggers, single-query `LEFT JOIN` append-only SHA-256 audit chain covering `result_json` and `decisions_json`). |
 | `reports.py` | HTML-escaped management summary and engineering evidence report generator (`GET /api/v1/runs/{id}/report`). |
 | `integrations.py` | Ordered recovery runbook generator (`GET /api/v1/runs/{id}/runbook`) and read-only synthetic mock endpoints for CMDB, backup platform, monitoring, and ticketing. |
-| `static/` + `console/` | Next.js 16.5 / React 19.3 Field Report UI (`static/`) and zero-build full Recovery Console (`console/`). |
+| `static/` | Next.js 16.5 / React 19.3 Field Report with planning, readiness and evidence tools. |
 
 ---
 

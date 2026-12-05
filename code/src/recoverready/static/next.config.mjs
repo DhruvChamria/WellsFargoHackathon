@@ -8,8 +8,11 @@ export default {
   poweredByHeader: false,
   reactStrictMode: false,
   output: "standalone",
+  async redirects() {
+    return [{ source: "/console", destination: "/", permanent: true }];
+  },
   async rewrites() {
-    return ["/console", "/console/assets/:asset", "/health", "/openapi.json"].map(source => ({
+    return ["/health", "/openapi.json"].map(source => ({
       source,
       destination: api.origin + source,
     }));
