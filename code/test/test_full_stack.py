@@ -152,6 +152,7 @@ def test_01_health_catalog_and_initial_render(stack, browser):
         expect(page.get_by_label("Incident scenario")).to_have_value(expected["defaults"]["scenario_id"])
         expect(page.get_by_text("1 of 1 selected")).to_be_visible()
         expect(page.locator("#total-workloads")).to_have_text(str(expected["organizer_counts"]["workloads"]))
+        expect(page.locator("#chain-assumption")).to_have_value("strict")
 
 
 def test_02_create_saved_plan_from_form(stack, browser):

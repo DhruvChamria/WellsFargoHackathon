@@ -34,6 +34,7 @@ export default function Shell({ design = false, runId, children, toast }) {
         </a>
         <nav aria-label="Main navigation">
           <a id="workspace-link" href={"/" + query} aria-current={design ? undefined : "page"}>Field Report</a>
+          <a href={"/console" + query}>Recovery console</a>
           <a id="design-link" href={"/design" + query} aria-current={design ? "page" : undefined}>Design system</a>
         </nav>
         <div className="rail-tools">

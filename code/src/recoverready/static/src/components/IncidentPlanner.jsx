@@ -63,7 +63,7 @@ function makeOverrides(form, values) {
 
 export default function IncidentPlanner({ catalog, defaultId, ready, loading, feedback, pending, scenarioRef, submit }) {
   const [edited, setEdited] = useState(null);
-  const [chain, setChain] = useState("assumed_complete");
+  const [chain, setChain] = useState("strict");
   const [scopeError, setScopeError] = useState(false);
   const [pointState, setPointState] = useState({ kind: "idle", items: [] });
   const [pointRetry, setPointRetry] = useState(0);
@@ -107,7 +107,7 @@ export default function IncidentPlanner({ catalog, defaultId, ready, loading, fe
     setScopeError(false);
     submit({
       scenario_id: form.id, workload_ids: form.selected, overrides: makeOverrides(event.currentTarget, form),
-      chain_assumption: chain || "assumed_complete",
+      chain_assumption: chain || "strict",
     });
   }
 
@@ -152,8 +152,8 @@ export default function IncidentPlanner({ catalog, defaultId, ready, loading, fe
           <legend>Backup-chain evidence</legend>
           <label htmlFor="chain-assumption">Archive incremental chain</label>
           <select id="chain-assumption" value={chain} onChange={event => setChain(event.target.value)}>
-            <option value="assumed_complete">Assume self-contained (default)</option>
-            <option value="strict">Strict — require a proven full chain</option>
+            <option value="strict">Strict — require a proven full chain (default)</option>
+            <option value="assumed_complete">Forecast — assume the chain is complete</option>
           </select>
           <p className="muted">The archive omits full-backup lineage. Strict mode requires a proven backup chain. Plans that assume a complete chain label that assumption in the result.</p>
         </fieldset>

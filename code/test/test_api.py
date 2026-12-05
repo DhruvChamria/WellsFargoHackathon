@@ -14,6 +14,12 @@ def test_http_contract_pagination_and_restart(tmp_path):
         assert client.get("/").status_code == 200
         assert url in client.get("/openapi.json").json()["paths"]
         assert client.get("/assets/not-found").status_code == 404
+        console = client.get("/console")
+        assert console.status_code == 200 and "Recovery console" in console.text
+        assert 'src="/console/assets/app.js"' in console.text
+        assert client.get("/console/assets/app.js").headers["content-type"].startswith("text/javascript")
+        assert client.get("/console/assets/styles.css").headers["content-type"].startswith("text/css")
+        assert client.get("/console/assets/index.html").status_code == 404
         first = client.post(url, json=payload, headers={"Idempotency-Key": "operator-1"})
         assert first.status_code == 201
         assert first.headers["X-Content-Type-Options"] == "nosniff"

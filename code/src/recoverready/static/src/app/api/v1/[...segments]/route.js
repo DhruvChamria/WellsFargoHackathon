@@ -11,7 +11,9 @@ const hopHeaders = new Set([
 async function forward(request) {
   const incoming = new URL(request.url);
   const base = process.env.RECOVERREADY_API_UPSTREAM || "http://127.0.0.1:8080";
-  const upstream = new URL(incoming.pathname + incoming.search, base);
+  const upstream = new URL(base);
+  upstream.pathname = incoming.pathname;
+  upstream.search = incoming.search;
   const headers = Object.fromEntries([...request.headers].filter(([name]) => !hopHeaders.has(name)));
   // FastAPI compares Origin with Host for writes. Keep the browser's original pair.
   headers.host = request.headers.get("host") || incoming.host;

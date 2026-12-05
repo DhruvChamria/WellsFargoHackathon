@@ -1,6 +1,5 @@
-// Resolve the public setting at startup so a production build can use a different local API.
-process.env.RECOVERREADY_API_UPSTREAM =
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8080";
+const api = new URL(process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8080");
+process.env.RECOVERREADY_API_UPSTREAM = api.origin;
 
 export default {
   agentRules: false,
@@ -8,4 +7,11 @@ export default {
   experimental: { agentUpgrade: false },
   poweredByHeader: false,
   reactStrictMode: false,
+  output: "standalone",
+  async rewrites() {
+    return ["/console", "/console/assets/:asset", "/health", "/openapi.json"].map(source => ({
+      source,
+      destination: api.origin + source,
+    }));
+  },
 };

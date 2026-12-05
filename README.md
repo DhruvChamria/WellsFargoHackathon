@@ -18,7 +18,7 @@ A completed backup leaves four questions open. Which recovery point can we trust
 
 RecoverReady checks copy trust and target feasibility before allocating bandwidth, destination slots and capacity. It schedules dependencies before consumers and retains the reason for each rejected point or destination. Results show modeled RPO loss and RTO, scheduled coverage, operating actions and downstream impacts. Business labels and owner roles are synthetic.
 
-The Field Report opens with the accidental file deletion scenario. The archive supplies 1,499 incremental points without verified full ancestry. In **Change recovery assumptions**, use **Strict** to require a proven chain or **Assume self-contained** to explore a labeled forecast. The report displays modeled results separately from measured rehearsal evidence.
+The Field Report opens with the accidental file deletion scenario. The archive supplies 1,499 incremental points without verified full ancestry. Field Report defaults to **Strict**, which requires a proven chain. Select **Forecast** in **Change recovery assumptions** to explore a conditional plan. The report displays modeled results separately from measured rehearsal evidence.
 
 ### One-field recovery replay
 
@@ -46,7 +46,7 @@ All of these are forecasts or seeded simulations. [Research coverage](artifacts/
 
 ![RecoverReady decision and rehearsal architecture](artifacts/arch/architecture.svg)
 
-Next.js serves Field Report and forwards its API requests to FastAPI. The catalog adapter validates the organizer archive and same-schema generated variants. The Python planner evaluates trust, target and capacity constraints, then orders the work on a shared resource calendar. SQLite preserves each run and its evidence. The rehearsal runs inside an app-owned local workspace. See the [API contract](code/src/recoverready/static/INTEGRATION.md) and [simulator architecture](ARCHITECTURE.md).
+The submission container runs Next.js and FastAPI on one published port. Next.js serves Field Report, forwards API requests and exposes the full recovery console at `/console`. The catalog adapter validates the organizer archive and same-schema generated variants. The Python planner evaluates trust, target and capacity constraints, then orders the work on a shared resource calendar. SQLite preserves each run and its evidence. The rehearsal runs inside an app-owned local workspace. See the [API contract](code/src/recoverready/static/INTEGRATION.md) and [simulator architecture](ARCHITECTURE.md).
 
 ## How to run
 
@@ -58,7 +58,7 @@ To run the simulator API in Docker:
 docker compose up --build
 ```
 
-The API is on `http://127.0.0.1:8080` and readiness is at `/health`. Start Next.js separately from `code/src/recoverready/static` and open `http://127.0.0.1:3000` for Field Report. To run the organizer's local build, offline tests and startup checks from the repository root:
+Open `http://127.0.0.1:8080` for Field Report or `/console` for the full recovery console. The API stays at `/api/v1` and readiness is at `/health`. Compose serves both views on one loopback port. To run the organizer's local build, offline tests and startup checks from the repository root:
 
 ```sh
 bash .github/scripts/self-check.sh

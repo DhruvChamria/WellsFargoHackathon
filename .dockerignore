@@ -7,6 +7,9 @@ venv
 .recoverready-tools
 .pytest_cache
 **/__pycache__
+**/node_modules
+**/.next
+**/.env.local
 *.pyc
 .env
 artifacts
