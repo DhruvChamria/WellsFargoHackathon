@@ -159,6 +159,8 @@ class PlanPolicy(StrictPayload):
     isolated_copy: Literal["origin_vault_required", "flag_means_vault_replica"] = "origin_vault_required"
     staging_overhead: float = Field(default=0.0, ge=0, le=2)
     ordering: Literal["criticality", "earliest_deadline"] = "criticality"
+    bandwidth_sharing: Literal["exclusive_lane", "fair_share"] = "exclusive_lane"
+    restore_locality_factor: float = Field(default=1.0, ge=0.1, le=1.0)
 
 
 class IncidentOverride(StrictPayload):

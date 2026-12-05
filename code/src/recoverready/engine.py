@@ -362,7 +362,7 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
             dependencies[key] = tuple(dict.fromkeys((*dependencies.get(key, ()), *added)))
 
     targets = effective_targets(catalog, scenario, request)
-    calendar = Calendar()
+    calendar = Calendar(policy.bandwidth_sharing, policy.restore_locality_factor)
     affected = set(scenario.affected)
     unavailable = {
         key for key, item in catalog.workloads.items() if item.region in scenario.unavailable_regions
@@ -577,6 +577,40 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
             )
         save(result, reasons)
 
+    if policy.bandwidth_sharing == "fair_share" and reservations:
+        index_of = {key: idx for idx, key in enumerate(scheduled)}
+        deps_by_index = {
+            index_of[key]: [index_of[dep] for dep in graph[key] if dep in index_of]
+            for key in scheduled
+        }
+        updated = calendar.recompute_fair_share(targets, deps_by_index)
+        for key, new_choice in zip(scheduled, updated):
+            reservations[key] = new_choice
+            item = results[key]
+            release = max((reservations[dep].end for dep in graph[key] if dep in reservations), default=0)
+            upper = (5 * new_choice.end + 3) // 4
+            rto_status = (
+                "FAILED" if new_choice.end > item.rto_goal_s
+                else ("AT_RISK" if upper > item.rto_goal_s else "MET")
+            )
+            new_reasons = [r for r in item.reasons if r not in ("RTO_EXCEEDED", "RTO_MARGIN")]
+            if rto_status != "MET":
+                new_reasons.append("RTO_EXCEEDED" if rto_status == "FAILED" else "RTO_MARGIN")
+            new_status = severity((item.rpo_status, rto_status))
+            if item.evidence_conditional and new_status == "MET":
+                new_status = "AT_RISK"
+            new_phases = PhaseTimes(
+                dependency_wait=release, queue=new_choice.start - release, retrieval=new_choice.retrieval,
+                transfer=new_choice.transfer, processing=new_choice.processing, validation=new_choice.validation,
+            )
+            item = item.model_copy(update={
+                "status": new_status, "rto_status": rto_status, "completion_s": new_choice.end,
+                "upper_completion_s": upper, "start_s": new_choice.start, "phases": new_phases,
+                "bandwidth_mbps": new_choice.bandwidth_mbps,
+                "bottleneck": max(new_phases.model_dump(), key=new_phases.model_dump().get),
+            })
+            save(item, new_reasons)
+
     for key, choice in reservations.items():
         results[key].concurrent_jobs = calendar.concurrency(choice)
     add_workload_impacts(catalog, scenario, graph, results)
@@ -598,7 +632,15 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
          "Time-first selection: the earliest finish wins among points that already pass every safety gate."),
         f"Retention boundary: {policy.retention_boundary}. Isolated-copy meaning: {policy.isolated_copy}. "
         f"Working-space overhead: {policy.staging_overhead:.0%}.",
-        "One exclusive transfer lane per endpoint. RTO upper sensitivity is 125% of nominal.",
+        ("One exclusive transfer lane per endpoint. RTO upper sensitivity is 125% of nominal."
+         if policy.bandwidth_sharing == "exclusive_lane" else
+         "Fair-share bandwidth across concurrent transfers on shared endpoints (event-driven redistribution). "
+         "RTO upper sensitivity is 125% of nominal."),
+        *(
+            [f"Restore locality factor: {policy.restore_locality_factor:.2f} (models deduplication/chunk "
+             "fragmentation slowdown on transfer rate; default 1.0 is unpenalized)."]
+            if policy.restore_locality_factor < 1.0 else []
+        ),
         f"Time model constants (not derived from any paper or the organiser data): retrieval "
         f"{RETRIEVAL_SECONDS} s, validation {VALIDATION_SECONDS} s, processing "
         f"{PROCESSING_BYTES_PER_SECOND // 1_000_000} MB/s.",

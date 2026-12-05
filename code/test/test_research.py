@@ -328,3 +328,35 @@ def test_scenarios_naming_absent_workloads_are_skipped_not_fatal(tmp_path):
             target.writestr(name, data)
     loaded = load_catalog(smaller)
     assert "RR-IDENTITY" not in loaded.scenarios and "RR-KEY-OUTAGE" in loaded.scenarios
+
+def test_fair_share_bandwidth_redistributes_when_first_transfer_finishes():
+    from recoverready.models import Target
+    from recoverready.schedule import Calendar
+
+    src_a = Target("SRC-A", "Src A", "Disk", "India", 10**15, 0, 10**15, 1000.0, 4, False, True, True)
+    src_b = Target("SRC-B", "Src B", "Disk", "India", 10**15, 0, 10**15, 1000.0, 4, False, True, True)
+    tgt = Target("TGT-X", "Tgt X", "DR Storage", "India", 10**15, 0, 10**15, 800.0, 2, False, True, True)
+    targets = {"SRC-A": src_a, "SRC-B": src_b, "TGT-X": tgt}
+
+    cal = Calendar(bandwidth_sharing="fair_share")
+    r1 = cal.propose(src_a, tgt, 0, 100 * 10**9, 100 * 10**9)
+    cal.reserve(r1)
+    r2 = cal.propose(src_b, tgt, 0, 200 * 10**9, 200 * 10**9)
+    cal.reserve(r2)
+    # Both start at t=0 concurrently under fair_share (unlike exclusive_lane).
+    assert r1.start == 0 and r2.start == 0
+
+    updated = cal.recompute_fair_share(targets)
+    # 100 GB @ 400 Mbps = 2000 s; then remaining 100 GB of job 2 accelerates to 800 Mbps = +1000 s -> 3000 s total.
+    assert updated[0].transfer == 2000
+    assert updated[1].transfer == 3000
+    assert updated[0].bandwidth_mbps == 400.0
+    assert updated[1].bandwidth_mbps > 500.0
+
+
+def test_fair_share_preserves_dependency_order_in_scn002(catalog):
+    result = run(catalog, "SCN002", ["WL001", "WL009"], policy={"bandwidth_sharing": "fair_share"})
+    wl009 = item(result, "WL009")
+    wl001 = item(result, "WL001")
+    assert wl001["start_s"] >= wl009["completion_s"]
+    assert any("Fair-share bandwidth" in w for w in result["warnings"])
