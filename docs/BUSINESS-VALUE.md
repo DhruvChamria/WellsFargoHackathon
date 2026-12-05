@@ -2,6 +2,8 @@
 
 Backup operators, application owners, and incident leads need a defensible answer before authorizing recovery: which copy is usable, where can it run, when will service validate, and what needs to change first?
 
+Industry threat data underscores why backup success alone is insufficient: in the *Sophos State of Ransomware 2024* report, attackers attempted to compromise backups in **94%** of ransomware incidents and succeeded in **57%** of cases, raising median recovery cost eightfold (**$3M vs. $375K**). RecoverReady aligns with FFIEC business-continuity guidance, the 2020 US Interagency Sound Practices to Strengthen Operational Resilience, and NIST CSF 2.0 (`RC.RP-03`, `RC.RP-05`) by shifting teams from backup-job compliance to measurable, evidence-backed recovery readiness *(aligned with industry practice; makes no claim of regulatory certification or compliance)*.
+
 RecoverReady brings backup trust, application dependencies, recovery targets, timing, and validation evidence into one report. During preparedness reviews, teams can find missing full-chain evidence and destinations without sufficient capacity. During a rehearsal, the owner can see rejected copies and the next action. The decision record supports a later review of the same inputs and assumptions.
 
 ## Evidence and measurement

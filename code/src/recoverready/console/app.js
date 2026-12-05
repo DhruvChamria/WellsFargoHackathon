@@ -414,8 +414,10 @@ function checksPanel(workload) {
   line("After restore", "not run. Validation needed: " + info.validation_profile.join(", "));
   const baseline = info.baseline_newest_first;
   if (baseline) {
-    line("Newest backup " + baseline.point_id, baseline.passes_trust_checks ? "passes the trust checks" :
-      "fails: " + baseline.reasons.map(textFor).join(", "));
+    const costNote = baseline.extra_rpo_cost_s > 0
+      ? " · +" + seconds(baseline.extra_rpo_cost_s) + " RPO cost to skip" : "";
+    line("Newest backup " + baseline.point_id, (baseline.passes_trust_checks ? "passes the trust checks" :
+      "fails: " + baseline.reasons.map(textFor).join(", ")) + costNote);
   }
   for (const item of info.guardrails || []) line("Guardrail " + item.name, item.result.toLowerCase().replaceAll("_", " "));
   line("Protection method", info.protectability.method + ". Also needs " + info.protectability.also_needs);

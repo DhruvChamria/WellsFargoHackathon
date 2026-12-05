@@ -710,3 +710,23 @@ def test_5gb_preset_streaming_entropy_and_200_workload_enterprise_scale(tmp_path
     elapsed = monotonic() - t0
     assert planned["coverage"]["total"] >= 1
     assert elapsed < 10.0  # fast end-to-end even at 200 workloads
+
+
+def test_extra_rpo_cost_s_quantifies_skipping_unsafe_newest_point(catalog):
+    from recoverready.reports import report_html
+
+    # In SCN001 (ransomware), the newest points fall inside the compromise window or fail cyber trust checks,
+    # so the engine picks an older clean point and reports exact extra_rpo_cost_s > 0.
+    computed = build_plan(catalog, PlanRequest(scenario_id="SCN001"), "rpo-cost")
+    skipped = [
+        w for w in computed.public["workloads"]
+        if w["point_id"] and (w["insights"].get("baseline_newest_first") or {}).get("extra_rpo_cost_s", 0) > 0
+    ]
+    assert skipped
+    for w in skipped:
+        base = w["insights"]["baseline_newest_first"]
+        assert not base["same_as_selected"]
+        assert base["extra_rpo_cost_s"] == w["loss_s"] - base["newest_loss_s"]
+        assert base["note"] and "RPO cost" in base["note"]
+    html = report_html(computed.public, computed.decisions, [])
+    assert "Safety-over-recency RPO cost:" in html

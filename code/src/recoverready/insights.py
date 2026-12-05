@@ -136,9 +136,23 @@ def workload_insights(catalog, scenario, request, workload, result, records, pai
     newest = next((p for p in catalog.points_by_workload.get(workload.id, ()) if p.created <= scenario.incident), None)
     if newest is not None and newest.id in by_point:
         reasons = by_point[newest.id].reasons
+        newest_loss_s = ceil((scenario.incident - newest.created).total_seconds())
+        extra_rpo_cost_s = (
+            max(0, result.loss_s - newest_loss_s)
+            if chosen is not None and result.loss_s is not None and newest.id != result.point_id
+            else (0 if newest.id == result.point_id else None)
+        )
         info["baseline_newest_first"] = {
-            "point_id": newest.id, "passes_trust_checks": not reasons, "reasons": reasons,
+            "point_id": newest.id,
+            "passes_trust_checks": not reasons,
+            "reasons": reasons,
             "same_as_selected": newest.id == result.point_id,
+            "newest_loss_s": newest_loss_s,
+            "extra_rpo_cost_s": extra_rpo_cost_s,
+            "note": (
+                f"Skipped {newest.id} (+{extra_rpo_cost_s} s RPO cost) to avoid restoring an unsafe or infeasible copy."
+                if extra_rpo_cost_s and extra_rpo_cost_s > 0 else None
+            ),
         }
 
     alternatives, seen = [], {(result.point_id, result.target_id)}

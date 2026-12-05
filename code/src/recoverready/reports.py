@@ -114,6 +114,12 @@ def checks_html(run: dict) -> str:
             )
         if info.get("minimal_recourse"):
             notes.append("Minimal recourse: " + info["minimal_recourse"]["summary"])
+        base_pt = info.get("baseline_newest_first")
+        if base_pt and base_pt.get("extra_rpo_cost_s"):
+            notes.append(
+                f"Safety-over-recency RPO cost: +{base_pt['extra_rpo_cost_s']} s by skipping newest point "
+                f"{base_pt['point_id']} ({', '.join(base_pt.get('reasons') or ['infeasible'])})."
+            )
         if "business_deadline" in info:
             met = info["business_deadline"]["met"]
             notes.append(f"Business deadline {info['business_deadline']['minutes']} min: "
