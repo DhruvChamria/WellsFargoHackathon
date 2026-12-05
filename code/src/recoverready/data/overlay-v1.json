@@ -1,0 +1,36 @@
+{
+  "version": "1",
+  "provenance": "Organizer archive retained unchanged. Destination compatibility, validation capability and the independent FX fixtures are explicit simulation assumptions.",
+  "platforms": {
+    "TGT001": ["*"],
+    "TGT002": ["Linux"],
+    "TGT003": ["*"],
+    "TGT004": ["Linux", "Windows", "Oracle", "PostgreSQL", "SQL Server", "Kubernetes", "VMware", "SQLite"]
+  },
+  "fixtures": [
+    {"id": "FX-LINUX", "name": "Document server", "platform": "Linux", "fixture": "linux", "priority": 2, "rpo": 15, "rto": 5, "bytes": 4194304, "tier": "Silver", "points": [
+      {"version": 1, "time": "2026-11-25T11:55:00Z"},
+      {"version": 2, "time": "2026-11-25T11:59:00Z", "integrity": "FAILED"}
+    ]},
+    {"id": "FX-DB", "name": "Orders database", "platform": "SQLite", "fixture": "database", "priority": 1, "rpo": 15, "rto": 5, "bytes": 12288, "tier": "Gold", "points": [
+      {"version": 1, "time": "2026-11-25T11:54:00Z"},
+      {"version": 2, "time": "2026-11-25T11:58:00Z", "integrity": "FAILED"}
+    ]},
+    {"id": "FX-KUBE", "name": "Kubernetes inventory service", "platform": "Kubernetes", "fixture": "kubernetes", "priority": 3, "rpo": 15, "rto": 5, "bytes": 4096, "tier": "Gold", "points": [
+      {"version": 1, "time": "2026-11-25T11:46:00Z"},
+      {"version": 2, "time": "2026-11-25T11:57:00Z"}
+    ]},
+    {"id": "FX-CYBER", "name": "Customer documents rehearsal", "platform": "Linux", "fixture": null, "priority": 1, "rpo": 30, "rto": 15, "bytes": 4194304, "tier": "Gold", "points": [
+      {"version": 1, "time": "2026-11-25T11:15:00Z", "immutable": false},
+      {"version": 2, "time": "2026-11-25T11:54:00Z", "scan": "SUSPICIOUS"}
+    ]}
+  ],
+  "dependencies": {"FX-KUBE": ["FX-LINUX"]},
+  "scenarios": [
+    {"scenario_id":"FX-DELETION","scenario_name":"Accidental file deletion","description":"Recover a documents fixture from its latest verified complete snapshot.","scenario_type":"ACCIDENTAL_DELETION","affected_workloads":["FX-LINUX"]},
+    {"scenario_id":"FX-DB-CORRUPTION","scenario_name":"Database corruption","description":"Recover the approved SQLite fixture and validate its records and business query.","scenario_type":"DATABASE_CORRUPTION","affected_workloads":["FX-DB"]},
+    {"scenario_id":"FX-KUBE-LOSS","scenario_name":"Kubernetes workload loss","description":"Recover the fixture dependency before its application configuration and volume.","scenario_type":"WORKLOAD_LOSS","affected_workloads":["FX-KUBE","FX-LINUX"]},
+    {"scenario_id":"FX-CAPACITY","scenario_name":"Recovery target at capacity","description":"Demonstrate the effect of available space on a viable plan.","scenario_type":"CAPACITY_SHORTAGE","affected_workloads":["FX-LINUX"],"default_target_gb":{"FX-VAULT":0}},
+    {"scenario_id":"FX-RANSOMWARE","scenario_name":"Ransomware clean-room decision","description":"Explain why the suspicious newer copy and mutable older copy fail approval.","scenario_type":"RANSOMWARE","affected_workloads":["FX-CYBER"],"compromise_start_time":"2026-11-25T11:40:00Z","require_immutable":true,"require_verified_integrity":true,"require_clean_malware_scan":true}
+  ]
+}
