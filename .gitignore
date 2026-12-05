@@ -18,6 +18,6 @@ notes/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
-# Synthetic dataset generator output (issue #2) -- generate locally, never commit it.
+# Synthetic dataset generator output -- generate locally, never commit it.
 /generated/
 *.dataset.zip

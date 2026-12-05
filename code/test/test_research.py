@@ -732,7 +732,7 @@ def test_extra_rpo_cost_s_quantifies_skipping_unsafe_newest_point(catalog):
     assert "Safety-over-recency RPO cost:" in html
 
 
-def test_codex_repro_1_fair_share_respects_two_slot_limit_for_three_jobs():
+def test_fair_share_respects_two_slot_limit_for_three_jobs():
     from recoverready.models import Target
     from recoverready.schedule import Calendar, peak_concurrency
 
@@ -749,7 +749,7 @@ def test_codex_repro_1_fair_share_respects_two_slot_limit_for_three_jobs():
     assert peak_concurrency(intervals) == 2
 
 
-def test_codex_repro_2_minimal_recourse_exact_rerun_reaches_met_and_nominal(catalog):
+def test_minimal_recourse_exact_rerun_reaches_met_and_nominal(catalog):
     slow = item(
         run(catalog, "SCN002", ["WL009"], overrides={"targets": {"TGT003": {"bandwidth_mbps": 100}}}),
         "WL009",
@@ -775,7 +775,7 @@ def test_codex_repro_2_minimal_recourse_exact_rerun_reaches_met_and_nominal(cata
     assert at_met["rto_status"] == "MET"
 
 
-def test_codex_repro_3_v2_upgrade_json_triggers_decision_audit_and_cross_thread_close(catalog, tmp_path):
+def test_v2_upgrade_json_triggers_decision_audit_and_cross_thread_close(catalog, tmp_path):
     from concurrent.futures import ThreadPoolExecutor
 
     # Build a legacy v2 table WITHOUT CHECK(json_valid(...)) constraints, then migrate via Store.initialize().
@@ -833,7 +833,7 @@ def test_codex_repro_3_v2_upgrade_json_triggers_decision_audit_and_cross_thread_
             conn.execute("SELECT 1")
 
 
-def test_codex_repro_4_iterative_cycle_paths_handles_1500_node_chain():
+def test_iterative_cycle_paths_handles_1500_node_chain():
     from recoverready.schedule import cycle_paths
 
     chain = {f"N{i:04d}": (f"N{i+1:04d}",) for i in range(1500)}
@@ -847,7 +847,7 @@ def test_codex_repro_4_iterative_cycle_paths_handles_1500_node_chain():
     assert found["N1498"] == ("N1498", "N1499", "N1500", "N1498")
 
 
-def test_codex_repro_5_single_flight_coalesces_simultaneous_misses():
+def test_single_flight_coalesces_simultaneous_misses():
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
     from time import sleep
@@ -875,7 +875,7 @@ def test_codex_repro_5_single_flight_coalesces_simultaneous_misses():
     assert cache.stats()["coalesced"] == 7
 
 
-def test_codex_repro_6_cpm_scope_and_resilience_basis_labels(catalog):
+def test_cpm_scope_and_resilience_basis_labels(catalog):
     pub = run(catalog, "RR-CONCURRENT")
     assert "resilience_loss_s" in pub["analysis"]["resilience_curve"]["basis"]
     scheduled = [w for w in pub["workloads"] if w["completion_s"] is not None]

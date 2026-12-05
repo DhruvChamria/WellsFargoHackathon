@@ -1,10 +1,11 @@
-# Synthetic data generator (issue #2)
+# Synthetic data generator
 
 A seeded script that produces a new dataset shaped exactly like the organiser's
 `docs/Data and FAQs/data.zip` — same seven file names and columns under `data/`
-(`catalog.py` rejects anything else) — plus new fields in `data/extensions/`, which the
-current loader ignores. The same seed always produces byte-identical output; a different
-seed produces a different dataset and a different plan for the same scenario.
+(`catalog.py` rejects anything else) — plus optional extension tables under `data/extensions/`
+consumed by `catalog.load_catalog()` and `engine.build_plan()`. The same seed always produces
+byte-identical output; a different seed produces a different dataset and a different plan for
+the same scenario.
 
 It never touches `docs/Data and FAQs/data.zip`. Nothing it writes is committed to the repo
 (see the `.gitignore` entry below) — generate it locally or in CI as needed.
@@ -43,11 +44,13 @@ Generated output at every profile is tens to a few hundred KB (plain CSV/JSON, z
 | `demo` | 6 | a few KB | what the test suite uses — fast, offline |
 | `small` | 20 | tens of KB | matches the organiser archive's own scale |
 | `medium` | 50 | under 200 KB | a bigger dataset to stress dependency/capacity logic |
+| `large` | 200 | ~250 KB | multi-hundred-workload scale testing |
+| `enterprise` | 500 | ~400 KB | enterprise-estate scale benchmark (3,600+ recovery points) |
 
 If you need the problem statement's literal **1-5 GB / 20-50 GB synthetic payload
 artifacts** (actual file bytes for the two controlled-recovery rehearsals, not metadata),
 that's a separate, already-existing generator: `python -m recoverready.cli fixtures
---preset <tiny|small|medium> --seed N` (see `recoverready.fixtures`). This module and that
+--preset <tiny|small|small_5gb|medium|large_50gb> --seed N` (see `recoverready.fixtures`). This module and that
 one are independent; this one only produces the organiser-shaped CSV/JSON tables.
 
 ## Cleanup

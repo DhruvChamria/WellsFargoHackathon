@@ -258,7 +258,8 @@ function recoveryPoints(run, workload) {
     for (const point of decisions) rowFor(rows, [
       point.point_id + " · " + timeStamp(point.created),
       targetName(point.source_id),
-      point.reasons.map(textFor).join(". ") || "Approved by trust rules",
+      (point.state ? point.state.replaceAll("_", " ") + " · " : "") +
+        (point.reasons.map(textFor).join(". ") || "Approved by trust rules"),
       point.targets.map(item => targetName(item.target_id) + (item.reasons.length ?
         " — " + item.reasons.map(textFor).join(", ") : " — eligible")).join(". ") || "Unavailable"
     ]);
@@ -475,6 +476,9 @@ function checksPanel(workload) {
   }
   if (info.minimal_recourse) {
     line("Minimal counterfactual recourse", info.minimal_recourse.summary);
+  }
+  if (info.queued_behind?.length) {
+    line("Queued behind", info.queued_behind.map(workloadName).join(", "));
   }
   line("Recovery point time", info.watermark_basis);
   line("Where facts come from", Object.entries(info.sources).map(([key, value]) =>

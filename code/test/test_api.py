@@ -48,7 +48,7 @@ def test_chain_assumption_is_a_real_api_toggle(tmp_path):
 
 
 def test_reading_a_run_saved_before_coverage_existed_does_not_500(tmp_path):
-    """Upgrade compatibility (issue #1, Thread 5): a run persisted by an older build has no
+    """Upgrade compatibility: a run persisted by an older build has no
     `coverage` field in its stored JSON. GET /runs/{id} and its report must derive it, not 500."""
     import json
 

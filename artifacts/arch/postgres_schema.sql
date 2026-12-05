@@ -1,3 +1,4 @@
+-- Design reference for multi-replica PostgreSQL 16+ deployments; not executed by the default offline SQLite container.
 -- Enterprise PostgreSQL 16+ parity schema for RecoverReady.
 -- Default single-container offline builds use WAL-tuned SQLite (code/src/recoverready/store.py).
 -- Deploy this schema when running multi-replica API pods against a managed PostgreSQL instance.

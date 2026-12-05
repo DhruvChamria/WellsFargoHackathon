@@ -57,7 +57,7 @@ Status words:
 | Analytical PERT 3-point RTO breach probability ($P(T > \text{RTO})$) | Built | `insights.pert_risk` ($\mu, \sigma, Z$, `rto_breach_probability`, `rto_headroom_s`, `rto_margin_pct`; uncertainty bands explicitly labelled as model assumptions) |
 | CPM critical-path backward-pass slack/float | Built | `insights.cpm_slack` (`free_float_s`, `total_float_s`, `on_critical_path`) + `analysis.timing.critical_path_workloads` |
 | Closed-form minimal counterfactual recourse (Wachter et al. 2017) | Built | `insights.minimal_recourse` (`min_bandwidth_mbps_for_rto`, `bandwidth_delta_mbps`, `solvable_by_bandwidth_alone`, exact tipping-point explanation) |
-| WAL-tuned thread-local SQLite + secondary/partial indexes + PostgreSQL enterprise parity DDL | Built | `store.py` (WAL, 32 MiB cache, 128 MiB mmap, `idx_one_running_exercise`, `json_valid`, single-query `LEFT JOIN` `verify_audit`) + `code/sql/postgres_schema.sql` |
+| WAL-tuned thread-local SQLite + secondary/partial indexes + PostgreSQL enterprise parity DDL | Built | `store.py` (WAL, 32 MiB cache, 128 MiB mmap, `idx_one_running_exercise`, `json_valid`, single-query `LEFT JOIN` `verify_audit`) + `artifacts/arch/postgres_schema.sql` (design reference) |
 | Thread-safe content-addressed LRU caching & parallel execution | Built | `cache.py` (`LRUCache` wired to `/api/v1/runs` & `/api/v1/compare`, metrics in `/health`), parallel `ThreadPoolExecutor` in `comparison.py` and `fixtures.py` (`small_5gb`, `large_50gb`), $O(1)$-RAM streaming entropy in `exercises.py`, `large` (200) / `enterprise` (500) `datagen` profiles |
 | Recovery waves | Built | `analysis.recovery_waves` |
 | Per-dependent delay propagation (`D4+`) | Built | `insights.dependent_delays` (exact wait & completion propagated to downstream dependents in run) |
@@ -136,7 +136,7 @@ Only items the team read in the primary text.
 | Malcolm et al. (1959, *Operations Research*) & CPM | PERT 3-point RTO breach probability ($P(T > \text{RTO})$) and backward-pass critical-path slack/float |
 | Wachter et al. (2017, *Harvard JOLT*) | Closed-form minimal counterfactual recourse (`min_bandwidth_mbps_for_rto` & non-transfer infeasibility diagnosis) |
 
-## 8. Open items
+## 8. Scope notes and future evaluation
 
-- Independent check of each item against its source (issue 3 assigns this to a second person).
-- Mentor answers on `isolated_copy`, incremental handling, the retention boundary and what counts as a controlled recovery.
+- Before enterprise adoption, validate compatibility, retention, and chain assumptions with application owners using read-only exports from live backup platforms and CMDBs.
+- Compare modeled recovery timings against approved non-production drills before widening scope.

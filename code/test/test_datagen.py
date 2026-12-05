@@ -1,4 +1,4 @@
-"""Tests for the synthetic data generator (issue #2). Always uses the "demo" profile
+"""Tests for the synthetic data generator. Always uses the "demo" profile
 so the suite stays fast and offline."""
 
 import json

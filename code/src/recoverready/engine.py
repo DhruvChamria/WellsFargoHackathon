@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from math import ceil
 
 from .catalog import GB, Catalog, instant, number, utc
-from .insights import cpm_slack, minimal_recourse, pert_rto_risk, run_analysis, workload_insights
+from .insights import cpm_slack, minimal_recourse, pert_rto_risk, queued_behind, run_analysis, workload_insights
 from .models import (
     HostShortfall, PhaseTimes, PlanRequest, Point, PointDecision, Scenario, Target, TargetDecision,
     WorkloadImpact, WorkloadResult,
@@ -656,6 +656,9 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
         recourse = minimal_recourse(item, policy.restore_locality_factor)
         if recourse is not None:
             item.insights["minimal_recourse"] = recourse
+        behind = queued_behind(key, item, reservations)
+        if behind:
+            item.insights["queued_behind"] = behind
         if key in run_dependents:
             delays = []
             for dep_id in sorted(run_dependents[key]):

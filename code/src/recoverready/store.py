@@ -283,8 +283,13 @@ class Store:
                 if row["run_result"] is None or row["run_decisions"] is None:
                     problems.append({"seq": row["seq"], "problem": "record changed or missing"})
                 else:
-                    combined = sha256((row["run_result"] + "\0" + row["run_decisions"]).encode("utf-8")).hexdigest()
-                    if combined != row["digest"]:
+                    # Entries written before decisions were covered hold the digest of result_json alone;
+                    # new v3 rows commit to result_json + "\0" + decisions_json so decision-only edits fail.
+                    valid_digests = {
+                        sha256(row["run_result"].encode("utf-8")).hexdigest(),
+                        sha256((row["run_result"] + "\0" + row["run_decisions"]).encode("utf-8")).hexdigest(),
+                    }
+                    if row["digest"] not in valid_digests:
                         problems.append({"seq": row["seq"], "problem": "record changed or missing"})
             else:
                 content = row["exercise_evidence"]

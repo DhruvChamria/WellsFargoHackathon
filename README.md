@@ -46,7 +46,7 @@ All of these are forecasts or seeded simulations. [Research coverage](artifacts/
 
 ![RecoverReady decision and rehearsal architecture](artifacts/arch/architecture.svg)
 
-The submission container runs Next.js and FastAPI on one published port. Next.js serves Field Report, forwards API requests and exposes the full recovery console at `/console`. The catalog adapter validates the organizer archive and same-schema generated variants. The Python planner evaluates trust, target and capacity constraints, then orders the work on a shared resource calendar. SQLite preserves each run and its evidence. The rehearsal runs inside an app-owned local workspace. See the [API contract](code/src/recoverready/static/INTEGRATION.md) and [simulator architecture](ARCHITECTURE.md).
+The submission container runs Next.js and FastAPI on one published port. Next.js serves Field Report, forwards API requests and exposes the full recovery console at `/console`. The catalog adapter validates the organizer archive and same-schema generated variants. The Python planner evaluates trust, target and capacity constraints, then orders the work on a shared resource calendar. SQLite preserves each run and its evidence. The rehearsal runs inside an app-owned local workspace. See the [API contract](code/src/recoverready/static/INTEGRATION.md) and [simulator architecture](artifacts/arch/simulator-architecture.md).
 
 ## How to run
 

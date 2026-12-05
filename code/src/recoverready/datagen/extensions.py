@@ -1,7 +1,6 @@
-"""Extension tables (data/extensions/) — new fields the current loader ignores.
+"""Optional extension tables under data/extensions/ consumed by catalog.load_catalog().
 
-Order matches the issue's contract: copies, incidents, components, hosts, chains,
-residency, transactions, deadlines.
+Tables: copies, incidents, components, hosts, chains, residency, transactions, deadlines.
 """
 
 from datetime import timedelta

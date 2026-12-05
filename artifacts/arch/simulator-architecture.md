@@ -20,7 +20,7 @@ Every decision is made by deterministic Python.
 
 One container: Python 3.12, FastAPI, a static HTML/CSS/JavaScript dashboard with no build step, SQLite, and restic from the Debian package repository. No external network is needed at run time.
 
-![Software architecture: dashboard and API, decision engine, data adapter, store and rehearsal layer in one container](artifacts/arch/architecture.svg)
+![Software architecture: dashboard and API, decision engine, data adapter, store and rehearsal layer in one container](architecture.svg)
 
 | Module (`code/src/recoverready/`) | Responsibility |
 |---|---|
@@ -39,11 +39,11 @@ One container: Python 3.12, FastAPI, a static HTML/CSS/JavaScript dashboard with
 | `drills.py` | Seeded in-memory exercises for failures the organiser data cannot express |
 | `integrations.py` | Read-only mock CMDB, backup platform, monitoring and tickets; ordered runbook |
 
-Every research idea, with its status and the reason for anything left out, is listed in [research coverage](artifacts/arch/RESEARCH_COVERAGE.md).
+Every research idea, with its status and the reason for anything left out, is listed in [research coverage](RESEARCH_COVERAGE.md).
 
 ## 3. Modelled topology
 
-![Sites, recovery targets and constraints](artifacts/arch/topology.svg)
+![Sites, recovery targets and constraints](topology.svg)
 
 The organiser data has 20 workloads on 12 platforms, 1,683 backup jobs, 1,499 recovery points, 12 dependencies, 4 targets and 5 scenarios. The synthetic overlay adds four small fixture workloads, an isolated model target `FX-VAULT`, and ten scenarios: deletion, database corruption, Kubernetes loss, capacity shortage, ransomware and an unavailable component on fixtures; identity outage, key-service outage, an injected dependency cycle and large-scale concurrent recovery on the organiser workloads.
 

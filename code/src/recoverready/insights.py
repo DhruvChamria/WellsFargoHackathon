@@ -445,6 +445,20 @@ def minimal_recourse(item, locality_factor: float = 1.0) -> dict | None:
     }
 
 
+def queued_behind(workload_id: str, result, reservations) -> list[str]:
+    """Scheduled workloads holding a shared source or target while this job waited in queue."""
+    if not result.phases or not result.phases.queue or workload_id not in reservations:
+        return []
+    mine = reservations[workload_id]
+    queue_start = mine.start - result.phases.queue
+    return sorted(
+        key for key, other in reservations.items()
+        if key != workload_id
+        and {other.source_id, other.target_id} & {mine.source_id, mine.target_id}
+        and other.start < mine.start and other.end > queue_start
+    )
+
+
 def cpm_slack(results, graph, reservations) -> dict[str, dict]:
     """CPM backward-pass float/slack across scheduled workloads along DAG dependency edges only."""
     if not reservations:
