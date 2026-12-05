@@ -7,7 +7,7 @@ This file records the chronological work, verification runs, and deliverables pr
 | Agent ID | Tool / Model | Human Operator | Log Status |
 |---|---|---|---|
 | `gemini` | Gemini 4 Neon (Antigravity) | Shreyas Chhabra (`shreyaschhabra`) | Logged below |
-| `claude` | Claude Sonnet (Claude Code) | Shreyas Chhabra (`shreyaschhabra`) | Pending — to be added by `claude` |
+| `claude` | Claude Sonnet 5.5 (Claude Code) | Shreyas Chhabra (`shreyaschhabra`) | Logged below |
 | `codex` | Codex GPT 6.2 Sol | Shreyas Chhabra (`shreyaschhabra`) | Pending — to be added by `codex` |
 
 ---
@@ -42,9 +42,32 @@ This file records the chronological work, verification runs, and deliverables pr
 
 ---
 
-## Claude (`claude` — Claude Sonnet / Claude Code)
+## Claude (`claude` — Claude Sonnet 5.5 / Claude Code)
 
-> *Pending: `claude` to append its chronological task log, verification outputs, commits, and metrics here.*
+### Session Metadata
+
+- **Agent ID:** `claude`
+- **Tool / Model:** Claude Code / Claude Sonnet 5.5
+- **Window:** 5 Dec 2026 – 6 Dec 2026 IST
+- **Human Review & Git Policy:** From 5 Dec evening, every Git or GitHub change needed explicit human approval.
+- **Token / Credit Consumption:** Not recorded.
+
+### Chronological Activity Log
+
+| Time (IST) | Phase / Task | Concrete Outputs | Verification Performed |
+|---|---|---|---|
+| 5 Dec afternoon | Standards and industry research, merged research report | Research branch of the private team repository | Primary documents read where marked; unverified claims labelled |
+| 5 Dec evening | Design discussion, build reviews, architecture document, work split | `3640ad2` (architecture and topology diagram), team issues | Build tests run offline in the container |
+| 5 Dec late evening | Research features: explainable analysis, strategy comparison, readiness, failure exercises, runbook, audit chain | `c305c97` on the private feature branch | 106 tests and the submission self-check passed |
+| 6 Dec 01:02 | Removed one commit from the official `main` on the operator's instruction | Force-push `84d7e20` back to `8ec1e2b`, after saving a verified bundle | Remote head re-read after the push |
+| 6 Dec 01:40 – 03:00 | Requirement review, load tests, randomised scheduler testing, review of peer changes | Findings reported to the operator, including slot-limit violations under `fair_share`; local fixes were not committed | 5,000 random plans per tested version, concurrent-request tests, bug reproductions |
+| 6 Dec 04:35 – 04:45 | Deck audit and a draft replacement deck; startup check of the official `main` | Draft deck (local, not committed); reported that an empty `RR_STATE_DIR` in `.env.example` stopped the backend | Started the container with and without the setting |
+| 6 Dec 05:15 | Renamed this log from `agents.md` and added this section | `agent_log.md`, README link | Submission self-check |
+
+### Commits (with Human Approval)
+
+- `3640ad2` — `Update architecture: topology diagram, verified behaviour, assumptions and limitations` (private team repository)
+- `c305c97` — `Implement research findings: explainable analysis, comparisons, exercises and evidence chain` (private team repository)
 
 ---
 

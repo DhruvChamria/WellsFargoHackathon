@@ -60,7 +60,7 @@ A single multi-stage non-root Docker container (`Dockerfile`, UID `10001:10001`)
 - [`code/src/recoverready/static/INTEGRATION.md`](code/src/recoverready/static/INTEGRATION.md) — Complete `/api/v1` endpoint contract.
 - [`code/src/recoverready/datagen/README.md`](code/src/recoverready/datagen/README.md) — Synthetic catalog generator usage and verification.
 - [`artifacts/demo/DEMO.md`](artifacts/demo/DEMO.md) and [`artifacts/evidence/`](artifacts/evidence/) — Demo walkthrough, sample HTML report, and retained evidence artifacts.
-- [`agents.md`](agents.md) — Chronological AI agent activity log supporting Slide 7 of the presentation deck.
+- [`agent_log.md`](agent_log.md) — Chronological AI agent activity log supporting Slide 7 of the presentation deck.
 
 ## How to run
 ```bash
