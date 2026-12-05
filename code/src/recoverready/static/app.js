@@ -328,6 +328,14 @@ function workloadCard(run, workload) {
   if (workload.target_id) {
     card.append(element("p", "Recovery destination: " + targetName(workload.target_id), "meta"));
   }
+  if (workload.chain_assumed) {
+    card.append(element("p", "⚠ Assumed: this point's backup-chain lineage is not evidenced " +
+      "(chain_assumption=\"assumed_complete\"). Switch to strict mode to require proof.", "muted"));
+  }
+  if (workload.evidence_conditional) {
+    card.append(element("p", "⚠ Conditional evidence: integrity or malware-scan status is unknown " +
+      "for this point; it was not mandatory for this scenario, so it is capped at AT RISK.", "muted"));
+  }
   if (workload.actions.length) {
     const finding = element("div", "", "finding");
     finding.append(element("strong", "What to do next"), element("p", workload.actions[0]));
@@ -434,7 +442,10 @@ field("planner").addEventListener("submit", async event => {
   button.disabled = true;
   field("plan-output").setAttribute("aria-busy", "true");
   try {
-    const run = await request(api + "/runs", {scenario_id:state.scenario.id, workload_ids:selected, overrides:getOverrides()});
+    const run = await request(api + "/runs", {
+      scenario_id: state.scenario.id, workload_ids: selected, overrides: getOverrides(),
+      chain_assumption: field("chain-assumption").value || "assumed_complete",
+    });
     renderRun(run);
   } catch (error) {
     notice.textContent = error.message;

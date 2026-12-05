@@ -33,6 +33,19 @@
         <details class="override">
           <summary>Change recovery assumptions</summary>
           <fieldset>
+            <legend>Backup-chain evidence</legend>
+            <label for="chain-assumption">Archive incremental chain</label>
+            <select id="chain-assumption">
+              <option value="assumed_complete">Assume self-contained (default)</option>
+              <option value="strict">Strict &mdash; require a proven full chain</option>
+            </select>
+            <p class="muted">The organiser archive carries no full-backup lineage evidence for any
+              point. The default assumes each point is self-contained (flagged as
+              <code>chain_assumed</code> on the result); strict mode rejects every point that
+              cannot prove it (<code>CHAIN_UNPROVEN</code>), which blocks every scenario &mdash;
+              switch to see the difference for yourself.</p>
+          </fieldset>
+          <fieldset>
             <legend>Destination or source</legend>
             <label for="target">Target</label><select id="target"></select>
             <div class="field-grid">

@@ -314,12 +314,23 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
             reasons.append("RPO_EXCEEDED")
         if rto_status != "MET":
             reasons.append("RTO_EXCEEDED" if rto_status == "FAILED" else "RTO_MARGIN")
+        conditional_evidence = soft_trust(point)
+        if conditional_evidence:
+            if point.integrity not in ("VERIFIED", "FAILED"):
+                reasons.append("INTEGRITY_UNKNOWN")
+            if point.scan not in ("CLEAN", "SUSPICIOUS"):
+                reasons.append("SCAN_UNKNOWN")
+        # Unknown integrity/scan evidence may be permitted here, but it must never read as a clean
+        # READY: the best a point with unproven trust can show is AT_RISK.
+        status = severity((rpo_status, rto_status))
+        if conditional_evidence and status == "MET":
+            status = "AT_RISK"
         phases = PhaseTimes(
             dependency_wait=release, queue=choice.start - release, retrieval=choice.retrieval,
             transfer=choice.transfer, processing=choice.processing, validation=choice.validation,
         )
         result = result.model_copy(update={
-            "status": severity((rpo_status, rto_status)), "rpo_status": rpo_status, "rto_status": rto_status,
+            "status": status, "rpo_status": rpo_status, "rto_status": rto_status,
             "loss_s": loss, "completion_s": choice.end, "upper_completion_s": upper, "point_id": point.id,
             "point_time": utc(point.created), "source_id": choice.source_id, "target_id": choice.target_id,
             "start_s": choice.start, "phases": phases, "recovered_bytes": workload.size_bytes,
@@ -329,7 +340,7 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
             "fixture_version": point.fixture_version,
             "exercise_eligible": bool(workload.fixture and point.fixture_version and targets[choice.target_id].isolated),
             "chain_assumed": not point.complete and request.chain_assumption == "assumed_complete",
-            "evidence_conditional": soft_trust(point),
+            "evidence_conditional": conditional_evidence,
         })
         save(result, reasons)
 
