@@ -1,46 +1,60 @@
-# Field Report API contract
+# RecoverReady API Contract and Service Integration
 
-Field Report calls same-origin `/api/v1` URLs through `src/lib/api.js`. The Next.js route handler forwards them to `NEXT_PUBLIC_API_BASE_URL` in `.env.local`. The browser needs no cross-origin preflight. FastAPI's origin guard still protects writes, and downloads retain their upstream headers.
+Field Report (Next.js 16.5 on port `8080`) calls same-origin `/api/v1/*` URLs through `src/lib/api.js`. Its App Router handler (`src/app/api/v1/[...segments]/route.js`) forwards requests to FastAPI (`NEXT_PUBLIC_API_BASE_URL`, defaulting to `http://127.0.0.1:8081` inside the Docker container via `serve.py`). The full static Recovery Console is served directly at `/console` with assets at `/console/assets/{app.js,styles.css}`.
 
-There is no token or session requirement. The client sends `Content-Type: application/json` for writes and an `Idempotency-Key` for run and exercise creation. A retried plan reuses its original key. Controlled exercises require `approved: true` and the existing fixture eligibility checks.
+No authentication token or session cookie is required for local sandbox use. Every `POST` request must include `Content-Type: application/json`; write endpoints accept an optional `Idempotency-Key` header (`^[A-Za-z0-9_-]{1,64}$`). Controlled rehearsal execution requires explicit `approved: true`, an eligible fixture workload, target `FX-VAULT`, and a matching catalog version.
 
-## Simulator endpoints
+---
 
-Paths in this table are relative to `/api/v1`. GET requests have no JSON body. Standard API errors include `code`, `message`, `field`, and `request_id`. Schema failures return 422. The POST guard can also return 400 for malformed JSON, 403 for an untrusted origin, 413 for an oversized request, or 415 for a non-JSON body. Storage or startup failures can return 503.
+## 1. Error Envelope and Request Guards
 
-| Method and path | Input | Response and route-specific statuses | Consumer |
+All API errors return JSON with `{code, message, field, request_id}` and standard security headers (`Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, `X-Request-Id`):
+
+- `400 MALFORMED_JSON` — invalid JSON syntax, duplicate object keys, or non-finite constants (`NaN`, `Infinity`).
+- `403 ORIGIN_FORBIDDEN` / `APPROVAL_REQUIRED` / `ISOLATION_REQUIRED` — cross-site write, unapproved exercise, or non-isolated target.
+- `404 *_NOT_FOUND` — unknown run, workload, exercise, drill, or asset.
+- `409 IDEMPOTENCY_CONFLICT` / `PLAN_NOT_ELIGIBLE` / `CATALOG_CHANGED` / `EXERCISE_IN_PROGRESS`.
+- `413 PAYLOAD_TOO_LARGE` — request body $\ge 64\text{ KiB}$.
+- `415 JSON_REQUIRED` — `POST` without `application/json`.
+- `422 INVALID_REQUEST` / `INVALID_PLAN_INPUT` / `INVALID_IDEMPOTENCY_KEY`.
+- `429 EXERCISE_BUSY` — single active rehearsal already running (`Retry-After: 1`).
+- `503 STARTUP_UNAVAILABLE` / `STORAGE_UNAVAILABLE` / `RESTIC_UNAVAILABLE`.
+
+---
+
+## 2. Versioned `/api/v1` Endpoints
+
+| Method and Path | Input | Response and Status Codes | Primary Consumer |
 |---|---|---|---|
-| GET `/catalog` | Optional `dataset_id` | 200 catalog with workloads, policies, targets, scenarios, dependencies, defaults, organizer counts, provenance, dataset and available datasets | Field Report initial load and replay restoration |
-| GET `/catalog/workloads/{workload_id}/points` | Workload ID, optional `dataset_id`, `offset`, `limit` | 200 paged points with integrity, scan and job status, or 404 for an unknown workload | Incident Planner candidate-point selector |
-| POST `/runs` | `scenario_id`, optional `dataset_id`, `workload_ids`, `overrides`, `chain_assumption`, `policy` | 201 new run, 200 matching idempotent replay, 409 key conflict, 422 invalid plan | Field Report plan form |
-| GET `/runs/{run_id}` | Run ID | 200 saved run with workload results, coverage, warnings, schedule, effective inputs and analysis, or 404 | Field Report saved-run URL |
-| GET `/runs/{run_id}/workloads/{workload_id}/decisions` | Run and workload IDs, `offset`, `limit` | 200 `{items, total, offset, limit}` with point and target decisions, or 404 | Recovery Points pagination |
-| GET `/runs/{run_id}/report` | Run ID | 200 HTML attachment with evidence, or 404 | Download report |
-| GET `/runs/{run_id}/exercises` | Run ID | 200 exercise summaries, including an empty list, or 404 | Exercise Evidence history |
-| POST `/exercises` | `{run_id, workload_id, approved}` | 202 accepted or running, 200 completed idempotent replay, 403 approval or isolation required, 404 unknown run/workload, 409 ineligible plan or key conflict, 429 busy, 503 restic unavailable | Run exercise |
-| GET `/exercises/{exercise_id}` | Exercise ID | 200 status, timestamps and evidence URL, or 404 | Exercise Evidence polling |
-| GET `/exercises/{exercise_id}/evidence` | Exercise ID | 200 evidence JSON with checks and runtime, 404 unknown exercise, 409 in progress | Exercise Evidence and JSON download |
-| POST `/compare` | Same payload as `POST /runs` | 200 scenario, strategies, proposed changes, missions and note, or 422 invalid plan | Available via API. Field Report compares two saved runs locally. |
-| GET `/readiness` | None | 200 timestamp, summary, workload evidence and note | Available via API |
-| GET `/drills` | None | 200 drill catalog and simulation evidence label | Available via API |
-| POST `/drills/{name}` | Drill name and `{variant: "baseline" \| "failure"}` | 200 name, variant, seed, evidence, status, blocker, checks and facts, or 404 unknown drill | Available via API |
-| GET `/audit/verify` | None | 200 audit integrity result | Available via API |
-| GET `/runs/{run_id}/runbook` | Run ID | 200 runbook steps, gates, blocked workloads and cleanup, or 404 | Available via API |
-| GET `/mock/cmdb` | None | 200 `{mock, items}` with workload metadata | Synthetic integration endpoint. Field Report uses the live catalog instead. |
-| GET `/mock/backup-platform` | None | 200 `{mock, items}` with backup metadata | Synthetic integration endpoint |
-| GET `/mock/monitoring` | None | 200 `{mock, items}` with monitoring signals | Synthetic integration endpoint |
-| GET `/mock/tickets/{run_id}` | Run ID | 200 `{mock, items}` with ticket previews, or 404 | Synthetic integration endpoint |
+| `GET /api/v1/catalog` | Optional `dataset_id` (`organizer`, `replay_baseline`, `replay_integrity_failure`) | `200` catalog metadata, workloads, policies, targets, scenarios, dependencies, defaults, organizer counts, provenance, active dataset SHA-256, and available datasets | Field Report and Recovery Console initial load |
+| `GET /api/v1/catalog/workloads/{workload_id}/points` | `workload_id`, optional `dataset_id`, `offset` ($\ge 0$), `limit` (`1..200`) | `200` paginated recovery points with integrity, scan, job status, source, and chain completeness; `404` unknown workload | Candidate-point selector |
+| `POST /api/v1/runs` | `PlanRequest` (`scenario_id`, optional `dataset_id`, `workload_ids`, `overrides`, `chain_assumption`, `policy`) | `201` new run (backed by content-addressed single-flight `plan_cache` and persisted to WAL SQLite + SHA-256 audit); `200` idempotent replay; `409` key conflict; `422` invalid input | Field Report and Recovery Console planner |
+| `GET /api/v1/runs/{run_id}` | `run_id` | `200` saved run with workload outcomes, 6-phase timings, insights (`pert_risk`, `cpm_slack`, `minimal_recourse`, `queued_behind`, `dependent_delays`, `baseline_newest_first.extra_rpo_cost_s`, `guardrails`), `analysis` (`resilience_curve`, `failure_modes`, `by_tier`, `timing`), `coverage`, and `warnings`; `404` | Saved-run URL reload |
+| `GET /api/v1/runs/{run_id}/workloads/{workload_id}/decisions` | `run_id`, `workload_id`, `offset`, `limit` (`1..200`) | `200` `{items, total, offset, limit}` with per-point `state`, trust reasons, and per-target eligibility reasons; `404` | Recovery point decision table pagination |
+| `GET /api/v1/runs/{run_id}/report` | `run_id` | `200` escaped HTML attachment (`recoverready-{run_id}.html`) with management summary, checks, resilience/PERT/CPM/recourse notes, rehearsal evidence, and technical appendix; `404` | Download report |
+| `GET /api/v1/runs/{run_id}/runbook` | `run_id` | `200` ordered recovery steps, reintegration gates, blocked workloads, and cleanup guidance; `404` | Incident commander runbook export |
+| `GET /api/v1/runs/{run_id}/exercises` | `run_id` | `200` list of exercise summaries with `evidence_url`; `404` | Exercise history |
+| `POST /api/v1/exercises` | `{run_id, workload_id, approved}` | `202` accepted/running; `200` completed idempotent replay; `403` approval/isolation; `404`; `409`; `429` busy; `503` restic unavailable | Controlled synthetic rehearsal |
+| `GET /api/v1/exercises/{exercise_id}` | `exercise_id` | `200` exercise status, timestamps, and `evidence_url`; `404` | Exercise status polling |
+| `GET /api/v1/exercises/{exercise_id}/evidence` | `exercise_id` | `200` retained JSON receipt (`backup` restic proof, `checks`, `manifest_root_sha256`, `entropy_screen`, `validation_layers`, `phases_s`, `cleanup`); `404`; `409` while running | Evidence inspection and JSON export |
+| `POST /api/v1/compare` | Same `PlanRequest` body as `POST /api/v1/runs` | `200` parallel-computed (and LRU-cached) `strategies` (5 baselines with `safe_resilience_loss_s`), `what_would_help` (6 reruns), `counterfactual_attribution` (4 structural factors), `missions` (4 minimum viable missions); `422` | Strategy comparison panel |
+| `GET /api/v1/readiness` | None | `200` portfolio readiness `as_of`, overall `summary`, `by_tier` (`tier_1`/`tier_2`/`tier_3` readiness % and staleness counts), and per-workload `workloads[]` | Portfolio readiness panel |
+| `GET /api/v1/drills` | None | `200` catalog of 13 seeded in-memory failure drills (`evidence: "SIMULATED_IN_MEMORY"`) | Failure drills panel |
+| `POST /api/v1/drills/{name}` | `name` and `{variant: "baseline" \| "failure"}` | `200` deterministic drill status, blocker, checks, and facts; `404` unknown drill | Failure drills panel |
+| `GET /api/v1/audit/verify` | None | `200` single-query `LEFT JOIN` SHA-256 chain verification (`entries`, `intact`, `problems`, `head`) covering `result_json`, `decisions_json`, and `evidence_json` | Auditor verification |
+| `GET /api/v1/mock/cmdb` | None | `200` `{mock: true, items}` synthetic CMDB inventory projection | Mock enterprise integration |
+| `GET /api/v1/mock/backup-platform` | None | `200` `{mock: true, items}` synthetic backup platform summary | Mock enterprise integration |
+| `GET /api/v1/mock/monitoring` | None | `200` `{mock: true, items}` synthetic monitoring signals | Mock enterprise integration |
+| `GET /api/v1/mock/tickets/{run_id}` | `run_id` | `200` `{mock: true, items}` synthetic incident/remediation tickets for the run; `404` | Mock enterprise integration |
 
-## Service routes and setup
+---
 
-| Method and path | Response | Consumer |
+## 3. Service and Diagnostic Routes
+
+| Method and Path | Response | Purpose |
 |---|---|---|
-| GET `/` | FastAPI service info JSON, or legacy HTML if installed | Backend service entry. The user-facing homepage is Next.js `/`. |
-| GET `/health` | 200 readiness, catalog version and restic availability, or 503 | Windows launcher and integration checks |
-| GET `/openapi.json` | 200 OpenAPI schema | API contract inspection |
-| GET `/favicon.ico` | 204 | No legacy icon payload |
-| GET `/assets/{name}` | 200 existing legacy CSS/JS, or 404 | Legacy compatibility. Next.js serves its own assets. |
-
-SQLite initializes automatically in `RR_STATE_DIR` or the repository's local state directory. The bundled synthetic catalog supplies the data. A verified local `restic` executable is required for measured recovery exercises. Planning, downloads, and in-memory simulations work without it.
-
-Saved runs and audit records are append-only. A replan creates a new snapshot. Withdrawing a point applies to the selected run. The integration suite tests those behaviors in place of update and delete.
+| `GET /health` | `200` `{status, catalog_version, store_ready, restic_available, db: {engine, journal_mode, schema_version, secondary_indexes, runs, exercises}, cache: {plan, compare}}` or `503` | Container `HEALTHCHECK`, launcher readiness, DB and LRU cache metrics |
+| `GET /console` | `200` HTML Recovery Console | Full Recovery Console exposing all policy, comparison, readiness, drill, and audit tools |
+| `GET /console/assets/{name}` | `200` `app.js` or `styles.css`; `404` otherwise | Recovery Console static assets |
+| `GET /` (on FastAPI `8081`) | `200` service metadata JSON (Next.js serves user homepage at `8080/`) | Internal backend entry |
+| `GET /openapi.json` | `200` OpenAPI 3.1 schema | Machine-readable API specification |
