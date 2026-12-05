@@ -1,58 +1,14 @@
 # RecoverReady (UC02) — architecture
 
-## Pipeline
+## Diagram
 
-```
- Organiser archive (data.zip, read-only)         Our synthetic overlay (overlay-v1.json)
- workloads / policies / jobs / recovery points /  FX-* rehearsal fixtures, dependencies,
- recovery targets / dependencies / scenarios      platform matrix, scenario constraints
-                 \                                        /
-                  \                                      /
-                   v                                    v
-                 +------------------------------------------+
-                 |      catalog.py  (normalised, typed)      |
-                 +------------------------------------------+
-                                   |
-                                   v
-                 +------------------------------------------+
-                 |   engine.py — pure-Python decision model  |
-                 |  - assess_point:  trust gate (integrity,  |
-                 |    scan, retention, compromise/corruption |
-                 |    cutoff, immutability, isolation,       |
-                 |    chain_assumption toggle)                |
-                 |  - assess_target: route feasibility        |
-                 |    (region, platform, network, creds,      |
-                 |    repository + host capacity)             |
-                 |  - schedule.py:  shared bandwidth/slot      |
-                 |    calendar, dependency-wave scheduler,     |
-                 |    cycle detection                          |
-                 |  - security-first point selection: trust    |
-                 |    before recency                           |
-                 +------------------------------------------+
-                                   |
-                                   v
-                 +------------------------------------------+
-                 |  store.py — SQLite: runs, decisions,       |
-                 |  exercises, idempotency keys, scheduled     |
-                 |  fixture backups                            |
-                 +------------------------------------------+
-                                   |
-                                   v
-                 +------------------------------------------+
-                 |  backup.py / exercises.py — proof layer    |
-                 |  real restic snapshot + repository check    |
-                 |  (no restore); rehearsal materialises and    |
-                 |  validates from the sealed synthetic fixture |
-                 |  (hash, row count, FK, canary query)          |
-                 +------------------------------------------+
-                                   |
-                                   v
-                 +------------------------------------------+
-                 |  app.py — FastAPI, versioned JSON API      |
-                 |  (/api/v1/runs, /decisions, /report,        |
-                 |  /exercises) + static HTML/JS dashboard     |
-                 +------------------------------------------+
-```
+See [`architecture.svg`](architecture.svg) (open directly, or view on GitHub) for the full
+diagram: UI → API → decision engine (the check gates: recovery point trust, target feasibility,
+dependency graph/cycles, repository + host capacity, schedule, RPO/RTO verdict, validation) → data
+adapter (organiser CSVs + our synthetic overlay) → SQLite + audit log and the restic proof layer —
+all inside one Docker container. File-for-file, the boxes map to: `app.py` (UI+API),
+`engine.py`/`schedule.py` (decision engine and its gates), `catalog.py` (data adapter),
+`store.py` (SQLite/audit log), `backup.py`/`exercises.py` (proof layer).
 
 ## What is real vs. simulated
 

@@ -34,14 +34,21 @@ decisions, so every number on screen traces back to a reason code and an evidenc
 magic constant.
 
 ## Architecture
-See [`artifacts/arch/architecture.md`](artifacts/arch/architecture.md) for the full diagram.
-Pipeline: organiser archive + our synthetic overlay → `catalog.py` (typed, read-only) →
-`engine.py` (trust gate, route feasibility, dependency-aware scheduler, security-first point
-selection) → `store.py` (SQLite run/decision/exercise history) → `backup.py`/`exercises.py`
-(restic proof layer + fixture-based recovery rehearsal) → `app.py` (FastAPI) → static HTML/JS
-dashboard. Nothing is hard-coded: a `chain_assumption` toggle (`assumed_complete` default /
-`strict`) demonstrably changes every organiser scenario's result, and every modelling assumption
-in force is listed in the run's `warnings`.
+![Architecture: UI -> API -> decision engine -> data adapter -> SQLite/audit log, in one Docker container](artifacts/arch/architecture.svg)
+
+One Docker container serves the static HTML/JS dashboard and a FastAPI JSON API over it; every
+request the API accepts goes straight into a pure-Python decision engine, never a database query
+pretending to be a decision. The engine runs each candidate recovery point and destination through
+seven named gates — recovery-point trust, target feasibility, the dependency graph (cycle
+detection), repository *and* host-side capacity, the bandwidth/slot schedule, the resulting RPO/RTO
+verdict, and validation — before anything is persisted. The organiser's read-only CSV/JSON archive
+and our synthetic overlay are loaded through a single typed data adapter (`catalog.py`), so the
+engine never sees a raw file. Every run, plus its decisions, exercises and the restic proof layer's
+evidence, is written to SQLite as an append-only audit trail that the API reads back for `/report`
+and `/decisions`. Nothing is hard-coded: a `chain_assumption` toggle (`assumed_complete` default /
+`strict`, switchable from the dashboard) demonstrably changes every organiser scenario's result,
+and every modelling assumption in force is listed in the run's `warnings`. See
+[`artifacts/arch/architecture.md`](artifacts/arch/architecture.md) for the file-to-box mapping.
 
 ## How to run
 ```bash
