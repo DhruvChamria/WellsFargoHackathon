@@ -4,6 +4,7 @@ import csv
 import hashlib
 import io
 import json
+import os
 import re
 import zipfile
 from collections import defaultdict
@@ -288,7 +289,14 @@ def extend_fixtures(overlay, workloads, policies, jobs, points, targets, depende
         dependencies[key] = tuple(values)
 
 
-def load_catalog(archive_path: Path = ARCHIVE, overlay_path: Path = OVERLAY) -> Catalog:
+def default_archive() -> Path:
+    """RR_DATASET overrides the archive path (e.g. a generated dataset.zip); unset -> organiser data."""
+    override = os.environ.get("RR_DATASET")
+    return Path(override) if override else ARCHIVE
+
+
+def load_catalog(archive_path: Path | None = None, overlay_path: Path = OVERLAY) -> Catalog:
+    archive_path = archive_path or default_archive()
     archive_bytes, overlay_bytes = archive_path.read_bytes(), overlay_path.read_bytes()
     overlay = json.loads(overlay_bytes)
     with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:

@@ -62,6 +62,35 @@ def test_verify_fails_on_a_broken_cross_file_id(tmp_path):
         verify_dataset(out)
 
 
+def test_rr_dataset_env_var_switches_the_loader(tmp_path, monkeypatch):
+    """A3: RR_DATASET overrides which archive load_catalog() reads; unset, the default is
+    unchanged (the organiser archive)."""
+    from recoverready.catalog import ARCHIVE, load_catalog
+
+    monkeypatch.delenv("RR_DATASET", raising=False)
+    assert load_catalog().version == load_catalog(archive_path=ARCHIVE).version
+
+    out, dataset = generate(tmp_path, 13)
+    monkeypatch.setenv("RR_DATASET", str(out / "dataset.zip"))
+    switched = load_catalog()
+    generated_ids = {item["workload_id"] for item in dataset.workloads}
+    assert generated_ids <= switched.workloads.keys()
+    assert switched.version != load_catalog(archive_path=ARCHIVE).version
+
+
+def test_rr_dataset_env_var_switches_the_running_app(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from recoverready.app import create_app
+
+    out, dataset = generate(tmp_path, 14)
+    monkeypatch.setenv("RR_DATASET", str(out / "dataset.zip"))
+    with TestClient(create_app(tmp_path / "state")) as client:
+        workloads = {item["id"] for item in client.get("/api/v1/catalog").json()["workloads"]}
+    generated_ids = {item["workload_id"] for item in dataset.workloads}
+    assert generated_ids <= workloads
+
+
 def test_generated_dataset_loads_through_the_real_catalog_loader(tmp_path):
     out, dataset = generate(tmp_path, 9)
     catalog = load_catalog(archive_path=out / "dataset.zip")
