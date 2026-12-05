@@ -219,7 +219,9 @@ function getOverrides() {
 function getPolicy() {
   return {
     selection: field("selection").value, ordering: field("ordering").value, retention_boundary: field("retention-boundary").value,
-    isolated_copy: field("isolated-meaning").value, staging_overhead: (field("overhead").valueAsNumber || 0) / 100
+    isolated_copy: field("isolated-meaning").value, staging_overhead: (field("overhead").valueAsNumber || 0) / 100,
+    bandwidth_sharing: field("bandwidth-sharing").value,
+    restore_locality_factor: Number(field("restore-locality").value) || 1.0
   };
 }
 
@@ -415,8 +417,10 @@ function checksPanel(workload) {
       seconds(info.volumes.estimate_if_only_point_bytes_move_s) + ". " + info.volumes.note);
   }
   for (const item of info.alternatives || []) {
-    line("Alternative " + item.point_id, "data loss " + seconds(item.loss_s) + ", completes " +
-      seconds(item.completion_s) + " at " + targetName(item.target_id));
+    const rtoDelta = item.rto_delta_s != null ? " (" + (item.rto_delta_s >= 0 ? "+" : "-") + seconds(Math.abs(item.rto_delta_s)) + " RTO)" : "";
+    const tag = item.same_watermark ? " · same watermark, alternate destination" : "";
+    line("Alternative " + item.point_id + tag, "data loss " + seconds(item.loss_s) + ", completes " +
+      seconds(item.completion_s) + rtoDelta + " at " + targetName(item.target_id));
   }
   for (const item of info.requires_verification || []) {
     line("Newer copy " + item.point_id + " needs verification", item.reasons.map(textFor).join(", "));
@@ -592,7 +596,8 @@ function renderRun(run, focus = true) {
   if (run.dataset) message.append(element("p", run.dataset.label + " · SHA-256 " + run.dataset.archive_sha256, "meta"));
   const anyChainAssumed = run.workloads.some(item => item.chain_assumed);
   banner.append(message, badge(
-    run.aggregate_status, run.aggregate_status === "MET" && anyChainAssumed ? "(assuming chain complete)" : "",
+    run.aggregate_status, run.aggregate_status === "MET"
+      ? "· plan ready, not validated" + (anyChainAssumed ? " (assuming chain complete)" : "") : "",
   ));
   root.append(banner);
   if (previous?.scenario_id === run.scenario_id && previous.id !== run.id &&

@@ -139,15 +139,25 @@ def workload_insights(catalog, scenario, request, workload, result, records, pai
             "same_as_selected": newest.id == result.point_id,
         }
 
-    alternatives, seen = [], {result.point_id}
+    alternatives, seen = [], {(result.point_id, result.target_id)}
+    same_point_added = 0
     for pair in sorted(pairs, key=lambda item: item[:6]):
         *_, point, choice = pair
-        if point.id in seen:
+        pair_key = (point.id, choice.target_id)
+        if pair_key in seen:
             continue
-        seen.add(point.id)
+        if point.id == result.point_id:
+            if same_point_added >= 1:
+                continue
+            same_point_added += 1
+        seen.add(pair_key)
+        alt_loss = ceil((scenario.incident - point.created).total_seconds())
         alternatives.append({
             "point_id": point.id, "target_id": choice.target_id,
-            "loss_s": ceil((scenario.incident - point.created).total_seconds()), "completion_s": choice.end,
+            "same_watermark": point.id == result.point_id,
+            "loss_s": alt_loss, "completion_s": choice.end,
+            "rpo_delta_s": None if result.loss_s is None else alt_loss - result.loss_s,
+            "rto_delta_s": None if result.completion_s is None else choice.end - result.completion_s,
         })
         if len(alternatives) == 3:
             break

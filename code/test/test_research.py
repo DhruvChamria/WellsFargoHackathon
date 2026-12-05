@@ -197,7 +197,7 @@ def test_strategy_comparison_shows_what_naive_planning_gets_wrong(catalog):
     assert rows["newest_backup_first"]["unsafe_points_used"]
     assert not rows["evidence_aware"]["unsafe_points_used"]
     assert rows["evidence_aware"]["dependency_violations"] == 0
-    assert len(result["what_would_help"]) == 4 and len(result["missions"]) == 4
+    assert len(result["what_would_help"]) == 6 and len(result["missions"]) == 4
 
 
 def test_portfolio_readiness(catalog):
@@ -329,6 +329,7 @@ def test_scenarios_naming_absent_workloads_are_skipped_not_fatal(tmp_path):
     loaded = load_catalog(smaller)
     assert "RR-IDENTITY" not in loaded.scenarios and "RR-KEY-OUTAGE" in loaded.scenarios
 
+
 def test_fair_share_bandwidth_redistributes_when_first_transfer_finishes():
     from recoverready.models import Target
     from recoverready.schedule import Calendar
@@ -360,3 +361,55 @@ def test_fair_share_preserves_dependency_order_in_scn002(catalog):
     wl001 = item(result, "WL001")
     assert wl001["start_s"] >= wl009["completion_s"]
     assert any("Fair-share bandwidth" in w for w in result["warnings"])
+
+
+def test_restore_locality_factor_scales_transfer_and_appears_in_compare(catalog):
+    from recoverready.comparison import compare
+
+    base = item(run(catalog, "SCN002", ["WL009"]), "WL009")
+    frag = run(catalog, "SCN002", ["WL009"], policy={"restore_locality_factor": 0.5})
+    frag_wl = item(frag, "WL009")
+    assert frag_wl["phases"]["transfer"] == 2 * base["phases"]["transfer"]
+    assert any("Restore locality factor: 0.50" in w for w in frag["warnings"])
+
+    comp = compare(catalog, PlanRequest(scenario_id="SCN002", workload_ids=["WL009"]))
+    changes = [row["change"] for row in comp["what_would_help"]]
+    assert any("fair-share" in c.lower() for c in changes)
+    assert any("fragmentation" in c.lower() for c in changes)
+
+
+def test_alternatives_include_same_watermark_alternate_destination_and_deltas(catalog):
+    # SCN003 leaves multiple eligible targets (TGT002, TGT003, TGT004) for the same recovery point.
+    wl = item(run(catalog, "SCN003", ["WL001"]), "WL001")
+    alts = wl["insights"]["alternatives"]
+    assert alts
+    assert any(a["same_watermark"] and a["rpo_delta_s"] == 0 and a["rto_delta_s"] is not None for a in alts)
+
+
+def test_api_accepts_and_validates_bandwidth_sharing_and_locality(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from recoverready.app import create_app
+
+    with TestClient(create_app(tmp_path)) as client:
+        ok = client.post("/api/v1/runs", json={
+            "scenario_id": "SCN002",
+            "workload_ids": ["WL009"],
+            "policy": {"bandwidth_sharing": "fair_share", "restore_locality_factor": 0.5},
+        })
+        assert ok.status_code == 201
+        assert ok.json()["workloads"][0]["phases"]["transfer"] == 3000
+
+        bad_mode = client.post("/api/v1/runs", json={
+            "scenario_id": "SCN002",
+            "workload_ids": ["WL009"],
+            "policy": {"bandwidth_sharing": "magic"},
+        })
+        assert bad_mode.status_code == 422
+
+        bad_loc = client.post("/api/v1/runs", json={
+            "scenario_id": "SCN002",
+            "workload_ids": ["WL009"],
+            "policy": {"restore_locality_factor": 0.05},
+        })
+        assert bad_loc.status_code == 422

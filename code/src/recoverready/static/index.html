@@ -93,6 +93,10 @@
             <label for="isolated-meaning">The isolated_copy flag means</label>
             <select id="isolated-meaning"><option value="origin_vault_required">Nothing without a vault origin</option><option value="flag_means_vault_replica">A readable vault replica (assumption)</option></select>
             <label for="overhead">Extra working space (%)<input id="overhead" type="number" min="0" max="200" step="1"></label>
+            <label for="bandwidth-sharing">Concurrent link sharing</label>
+            <select id="bandwidth-sharing"><option value="exclusive_lane">Exclusive transfer lane per endpoint</option><option value="fair_share">Fair-share bandwidth across concurrent slots</option></select>
+            <label for="restore-locality">Restore locality factor (dedup fragmentation sensitivity)</label>
+            <select id="restore-locality"><option value="1">1.00 · unpenalized (default)</option><option value="0.75">0.75 · mild fragmentation</option><option value="0.5">0.50 · 2× fragmentation (Lillibridge FAST '13)</option></select>
           </fieldset>
           <label for="withdraw">Withdraw recovery point</label>
           <select id="withdraw"><option value="">Keep all candidate points</option></select>

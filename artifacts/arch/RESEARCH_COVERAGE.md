@@ -49,14 +49,15 @@ Status words:
 | Time constants configurable and labelled assumptions | Built | `RR_*` variables, `.env.example` |
 | Protocol and cross-region efficiency | Built | default 1.0; no paper value is claimed |
 | Retrieval time per source | Built | `overrides.targets.<id>.retrieval_seconds` |
-| Shared links and slots | Partly | one transfer lane per endpoint; fair bandwidth sharing is not modelled |
+| Shared links and slots | Built | `policy.bandwidth_sharing`: `exclusive_lane` (default) or event-driven `fair_share` processor-sharing redistribution with DAG precedence (`schedule.Calendar.recompute_fair_share`) |
+| Deduplication / chunk fragmentation restore penalty (Lillibridge FAST '13) | Built | `policy.restore_locality_factor` (default 1.0, sensitivity row in `POST /api/v1/compare`, labelled assumption in `warnings`) |
 | Sequential against critical-path duration | Built | `analysis.timing` |
 | Recovery waves | Built | `analysis.recovery_waves` |
 | Cycle detection with witness, blocked dependents, edge to review | Built | scenario `RR-CYCLE`; no edge is removed |
 | Criticality or earliest-deadline ordering after safety | Built | `policy.ordering` |
 | Settlement deadline separate from RTO | Built | `overrides.deadlines`; `settlement-deadline` exercise |
 | Policy interval against RPO, missed backups (drift) | Built | `drift`, `policy_gaps` |
-| Sensitivity and "what would help" with measured effect | Built | `POST /api/v1/compare` |
+| Sensitivity and "what would help" with measured effect | Built | `POST /api/v1/compare` (bandwidth, slots, fair-share, fragmentation locality) + same-watermark/older `alternatives[]` with RPO/RTO deltas |
 | Optimiser (CP-SAT, RCPSP) | Not built | a deterministic list schedule is explainable and enough for 20 workloads |
 
 ## 4. Strategy, mission and dependency research

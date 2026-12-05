@@ -133,6 +133,16 @@ def what_would_help(catalog, request, evidence) -> list[dict]:
             "change": label, "rto_met": after["safe_rto_met"], "rto_met_delta": after["safe_rto_met"] - before["safe_rto_met"],
             "last_completion_s": after["last_completion_s"],
         })
+    policy_options = (
+        ("Use fair-share bandwidth across concurrent slots", {"bandwidth_sharing": "fair_share"}),
+        ("Model 2x dedup fragmentation penalty (Lillibridge FAST '13, locality 0.5)", {"restore_locality_factor": 0.5}),
+    )
+    for label, policy_update in policy_options:
+        after = summarize(plan(catalog, request, policy=request.policy.model_copy(update=policy_update)))
+        rows.append({
+            "change": label, "rto_met": after["safe_rto_met"], "rto_met_delta": after["safe_rto_met"] - before["safe_rto_met"],
+            "last_completion_s": after["last_completion_s"],
+        })
     return rows
 
 
