@@ -15,11 +15,12 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .backup import Restic
-from .catalog import load_catalog, utc
+from .catalog import ARCHIVE, load_catalog, utc
 from .engine import PlanInputError, build_plan
 from .exercises import rehearse
 from .fixtures import prepare_state, under
-from .models import ExerciseRequest, ExerciseResponse, PlanRequest, RunResponse
+from .models import DatasetId, DatasetInfo, ExerciseRequest, ExerciseResponse, PlanRequest, RunResponse
+from .replay_catalogs import digest, generate_replay_packs
 from .reports import report_html
 from .store import ExerciseBusy, KeyConflict, Store, digest_payload
 
@@ -132,15 +133,25 @@ def create_app(state_dir: Path | None = None, restic_binary: str | None = None) 
         app.state.ready = False
         try:
             state = prepare_state(state_dir)
-            catalog = load_catalog()
+            archive = ARCHIVE.read_bytes()
+            catalog = load_catalog(archive)
+            packs = generate_replay_packs(archive)
+            catalogs = {"organizer": catalog, **{pack.info.id: load_catalog(pack.archive) for pack in packs}}
+            datasets = {
+                "organizer": DatasetInfo(id="organizer", label="Organizer archive", archive_sha256=digest(archive)),
+                **{pack.info.id: pack.info for pack in packs},
+            }
             store = Store(under(state, state / "recoverready.sqlite3"))
             store.initialize(catalog.version, now())
+            store.register_catalogs(item.version for item in catalogs.values())
             app.state.workspace = state
             app.state.catalog = catalog
+            app.state.catalogs = catalogs
+            app.state.datasets = datasets
             app.state.store = store
             app.state.restic = Restic(state, restic_binary)
             app.state.ready = True
-        except (OSError, ValueError, sqlite3.Error):
+        except (OSError, KeyError, ValueError, sqlite3.Error):
             LOG.error("RecoverReady startup failed while opening the local catalog or state.")
         yield
 
@@ -235,12 +246,15 @@ def create_app(state_dir: Path | None = None, restic_binary: str | None = None) 
         }
 
     @app.get(f"{API}/catalog")
-    def catalog():
-        return ready().catalog.public()
+    def catalog(dataset_id: DatasetId = "organizer"):
+        state = ready()
+        return {**state.catalogs[dataset_id].public(), "dataset": state.datasets[dataset_id].model_dump(),
+                "datasets": [item.model_dump() for item in state.datasets.values()]}
 
     @app.get(f"{API}/catalog/workloads/{{workload_id}}/points")
-    def workload_points(workload_id: str, offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=200)):
-        source = ready().catalog
+    def workload_points(workload_id: str, dataset_id: DatasetId = "organizer",
+                        offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=200)):
+        source = ready().catalogs[dataset_id]
         if workload_id not in source.workloads:
             error(404, "WORKLOAD_NOT_FOUND", "This workload is unavailable.")
         items = source.points_by_workload.get(workload_id, ())
@@ -259,15 +273,21 @@ def create_app(state_dir: Path | None = None, restic_binary: str | None = None) 
         state = ready()
         key = idempotency(request)
         document = payload.model_dump(mode="json")
+        if payload.dataset_id == "organizer":
+            document.pop("dataset_id")
         digest = digest_payload(document)
         found = state.store.existing_key("run", key, digest)
         if found:
             response.status_code = 200
             return read_run(found)[0]
         try:
-            computed = build_plan(state.catalog, payload, str(uuid4()))
+            computed = build_plan(state.catalogs[payload.dataset_id], payload, str(uuid4()))
         except PlanInputError as exc:
             error(422, "INVALID_PLAN_INPUT", str(exc))
+        computed.public["dataset"] = state.datasets[payload.dataset_id].model_dump()
+        if payload.dataset_id != "organizer":
+            for item in computed.public["workloads"]:
+                item["exercise_eligible"] = False
         run_id, created = state.store.add_run(computed, document, key, digest)
         if not created:
             response.status_code = 200
@@ -312,6 +332,8 @@ def create_app(state_dir: Path | None = None, restic_binary: str | None = None) 
             response.status_code = 202 if item["status"] == "RUNNING" else 200
             return exercise_summary(item)
         run = read_run(payload.run_id)[0]
+        if (run.get("dataset") or {}).get("id", "organizer") != "organizer":
+            error(409, "PLAN_NOT_ELIGIBLE", "Rehearsals are restricted to the organizer catalog fixtures.")
         selection = next((item for item in run["workloads"] if item["workload_id"] == payload.workload_id), None)
         if selection is None:
             error(404, "WORKLOAD_NOT_FOUND", "This workload is unavailable in this run.")

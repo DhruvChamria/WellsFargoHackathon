@@ -86,6 +86,11 @@ class Store:
                     (now, stable_json(interrupted)),
                 )
 
+    def register_catalogs(self, versions):
+        with self.transaction() as connection:
+            connection.executemany("INSERT OR IGNORE INTO catalogs VALUES (?,?)",
+                                   [(version, version) for version in versions])
+
     @staticmethod
     def key_id(connection, kind, key, digest):
         if key is None:

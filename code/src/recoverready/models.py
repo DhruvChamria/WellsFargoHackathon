@@ -145,6 +145,7 @@ class Overrides(StrictPayload):
 
 class PlanRequest(StrictPayload):
     scenario_id: Identifier
+    dataset_id: DatasetId = "organizer"
     workload_ids: list[Identifier] | None = Field(default=None, min_length=1, max_length=32)
     overrides: Overrides = Field(default_factory=Overrides)
     chain_assumption: Literal["assumed_complete", "strict"] = "assumed_complete"
@@ -245,6 +246,7 @@ class RunResponse(BaseModel):
     duration_bounds: dict[str, int | None]
     coverage: dict
     actions: list[str]
+    dataset: DatasetInfo | None = None
 
 
 class ExerciseResponse(BaseModel):
