@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b37">
+  <meta name="description" content="Plan recovery and validate synthetic rehearsals.">
+  <title>RecoverReady · Recovery console</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#result">Skip to results</a>
+  <header class="top">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div><strong>RecoverReady</strong><span>Recovery console</span></div>
+    </div>
+    <p class="mode"><span aria-hidden="true"></span> Synthetic sandbox</p>
+  </header>
+  <main class="layout">
+    <aside class="controls" aria-labelledby="inputs-title">
+      <h1 id="inputs-title">Recovery inputs</h1>
+      <form id="planner">
+        <label for="scenario">Incident scenario</label>
+        <select id="scenario" required></select>
+        <p id="scenario-description" class="muted"></p>
+        <dl class="incident"><dt>Incident time (UTC)</dt><dd id="incident-time">Loading</dd></dl>
+        <fieldset>
+          <legend>Affected workloads</legend>
+          <div id="workload-options" class="workload-choices"></div>
+        </fieldset>
+        <details class="override">
+          <summary>Change recovery assumptions</summary>
+          <fieldset>
+            <legend>Destination or source</legend>
+            <label for="target">Target</label><select id="target"></select>
+            <div class="field-grid">
+              <label for="capacity">Available GB<input id="capacity" type="number" min="0" max="10000000" step="any"></label>
+              <label for="bandwidth">Mbps<input id="bandwidth" type="number" min="0" max="1000000" step="any"></label>
+              <label for="slots">Slots<input id="slots" type="number" min="0" max="32"></label>
+            </div>
+            <label class="checkline"><input id="network-off" type="checkbox"> Route unavailable</label>
+            <label class="checkline"><input id="credentials-off" type="checkbox"> Credentials unavailable</label>
+          </fieldset>
+          <fieldset>
+            <legend>Workload or dependency</legend>
+            <label for="goal-workload">Workload</label><select id="goal-workload"></select>
+            <div class="field-grid">
+              <label for="rpo">RPO (min)<input id="rpo" type="number" min="1" max="525600"></label>
+              <label for="rto">RTO (min)<input id="rto" type="number" min="1" max="525600"></label>
+              <label for="priority">Priority<input id="priority" type="number" min="1" max="9"></label>
+            </div>
+            <label for="availability">Availability override</label>
+            <select id="availability"><option value="">Scenario default</option><option value="affected">Affected</option><option value="unavailable">Unavailable</option></select>
+          </fieldset>
+          <label for="withdraw">Withdraw recovery point</label>
+          <select id="withdraw"><option value="">Keep all candidate points</option></select>
+        </details>
+        <button class="primary" id="run" type="submit" disabled>Plan recovery</button>
+        <p class="error" id="form-error" role="alert" hidden></p>
+      </form>
+      <details class="catalog">
+        <summary>Catalog and assumptions</summary>
+        <p id="catalog-summary" class="muted">Loading organizer data.</p>
+        <p id="catalog-provenance" class="muted"></p>
+      </details>
+    </aside>
+    <section class="result" id="result" aria-labelledby="result-heading">
+      <div class="result-title">
+        <h2 id="result-heading" tabindex="-1">Recovery decision</h2>
+        <a id="download-report" class="button secondary" hidden download>Download report</a>
+      </div>
+      <p id="announcement" class="sr-only" role="status" aria-live="polite"></p>
+      <div id="plan-output" aria-busy="false">
+        <div class="empty"><h3>Plan a recovery</h3><p>Choose a scenario to inspect recovery points, estimate completion and see what could prevent recovery.</p></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
