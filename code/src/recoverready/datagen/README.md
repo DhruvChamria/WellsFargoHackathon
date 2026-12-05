@@ -60,3 +60,7 @@ rm -rf /tmp/rr-dataset
 
 Nothing is written outside `--out`, and `docs/Data and FAQs/data.zip` is never opened for
 writing.
+
+## Future work
+
+`data/extensions/components.csv` and `hosts.csv` are generated but not yet read by the engine.
