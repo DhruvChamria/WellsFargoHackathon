@@ -95,6 +95,7 @@ class Target:
     destinations: bool = True
     network_available: bool = True
     credential_available: bool = True
+    host_available_bytes: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,6 +129,7 @@ class WorkloadOverride(StrictPayload):
 
 class TargetOverride(StrictPayload):
     available_gb: float | None = Field(default=None, ge=0, le=10**7)
+    host_available_gb: float | None = Field(default=None, ge=0, le=10**7)
     bandwidth_mbps: float | None = Field(default=None, ge=0, le=10**6)
     slots: int | None = Field(default=None, ge=0, le=32)
     network_available: bool | None = None

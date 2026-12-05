@@ -34,6 +34,7 @@ REMEDIES = {
     "NETWORK_DOWN": "Verify a reachable route to an approved destination.",
     "CREDENTIAL_UNAVAILABLE": "Resolve the recovery credential dependency with its owner.",
     "CAPACITY_SHORT": "Free or provision space on a compatible target, then rerun.",
+    "HOST_CAPACITY_SHORT": "Free or provision space on the destination host, then rerun.",
     "NO_SLOT": "Provision a recovery slot or revise concurrency limits.",
     "NO_BANDWIDTH": "Restore a usable network path or add throughput.",
     "VALIDATOR_MISSING": "Add a workload validation check and its expected outcome.",
@@ -115,12 +116,24 @@ def assess_target(target: Target, incident: Scenario, platform: str, size: int, 
         ("NETWORK_DOWN", not target.network_available),
         ("CREDENTIAL_UNAVAILABLE", not target.credential_available),
         ("CAPACITY_SHORT", size + reserved > target.available_bytes),
+        ("HOST_CAPACITY_SHORT", target.host_available_bytes is not None and size > target.host_available_bytes),
         ("NO_SLOT", target.slots <= 0),
         ("NO_BANDWIDTH", target.bandwidth_mbps <= 0),
         ("VALIDATOR_MISSING", not validator),
         ("IMMUTABILITY_REQUIRED", cyber and not target.immutable),
     )
     return [code for code, present in checks if present]
+
+
+def capacity_shortfall_note(target: Target, size: int, reserved: int) -> str | None:
+    if size + reserved > target.available_bytes:
+        return (
+            f"{target.id}: repository needs {(size + reserved) / GB:.3f} GB, "
+            f"{target.available_bytes / GB:.3f} GB free"
+        )
+    if target.host_available_bytes is not None and size > target.host_available_bytes:
+        return f"{target.id}: host needs {size / GB:.3f} GB, {target.host_available_bytes / GB:.3f} GB free"
+    return None
 
 
 def effective_targets(catalog: Catalog, scenario: Scenario, request: PlanRequest) -> dict[str, Target]:
@@ -137,6 +150,11 @@ def effective_targets(catalog: Catalog, scenario: Scenario, request: PlanRequest
                     changes["available_bytes"] = number(changes.pop("available_gb"), GB)
                 except ValueError as exc:
                     raise PlanInputError("target capacity must resolve to an integer byte count") from exc
+            if "host_available_gb" in changes:
+                try:
+                    changes["host_available_bytes"] = number(changes.pop("host_available_gb"), GB)
+                except ValueError as exc:
+                    raise PlanInputError("host capacity must resolve to an integer byte count") from exc
             target = replace(target, **changes)
         result[key] = target
     return result
@@ -245,6 +263,7 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
         target_options = [t for t in targets.values() if t.destinations and (
             (scenario.target_kind == "Fixture Vault") == (t.kind == "Fixture Vault")
         )]
+        capacity_notes = []
         for point in catalog.points_by_workload.get(key, ()):
             source = targets[catalog.jobs[point.job_id].source_id]
             point_reasons = assess_point(
@@ -259,6 +278,10 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
                 point_targets.append(TargetDecision(target_id=target.id, reasons=target_reasons))
                 if target_reasons and not point_reasons:
                     blockers.extend(target_reasons)
+                    if "CAPACITY_SHORT" in target_reasons or "HOST_CAPACITY_SHORT" in target_reasons:
+                        note = capacity_shortfall_note(target, workload.size_bytes, calendar.used.get(target.id, 0))
+                        if note:
+                            capacity_notes.append(note)
                 if not point_reasons and not target_reasons:
                     choice = calendar.propose(source, target, release, workload.size_bytes, workload.size_bytes)
                     trust_rank = 1 if soft_trust(point) else 0
@@ -275,7 +298,7 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
             if not blockers and records:
                 present = {reason for option in records for reason in option.reasons}
                 blockers = [reason for reason in CONTRIBUTION_ORDER if reason in present]
-            save(result, blockers or ["NO_RECOVERY_POINT"])
+            save(result, blockers or ["NO_RECOVERY_POINT"], list(dict.fromkeys(capacity_notes))[:5])
             continue
 
         *_, point, choice = min(pairs, key=lambda pair: pair[:6])

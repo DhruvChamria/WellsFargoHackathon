@@ -182,6 +182,15 @@ def test_mandatory_scenario_component_unavailable_blocks_and_names_it(catalog):
     assert any("FX-LINUX" in action for action in by_id["FX-KUBE"]["actions"])
 
 
+def test_mandatory_scenario_host_capacity_shortage_blocked_with_shortfall(catalog):
+    """Host-side capacity shortage (distinct from repository capacity): e.g. a workload needing
+    ~4.2 MB of destination-host scratch space against ~2 MB free (same ratio as a 200 GB/100 GB
+    shortfall) is blocked, and the shortfall is reported in plain numbers."""
+    tight_host = {"targets": {"FX-VAULT": {"host_available_gb": 0.002}}}
+    workload = plan(catalog, "FX-DELETION", overrides=tight_host).public["workloads"][0]
+    assert workload["status"] == "BLOCKED"
+    assert "HOST_CAPACITY_SHORT" in workload["reasons"]
+    assert any("host needs" in action and "FX-VAULT" in action for action in workload["actions"])
 
 
 def test_mandatory_scenario_target_checks_name_the_failed_check(catalog):
