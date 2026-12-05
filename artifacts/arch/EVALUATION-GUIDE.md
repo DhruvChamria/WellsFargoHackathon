@@ -29,8 +29,8 @@ This document maps every Expected Outcome, Core Requirement, and Scoring Criteri
 - **Hidden banking failure modes:** KMS/credential outages, data-residency violations (`residency.csv`), EOD settlement deadlines (`deadlines.csv`), and duplicate replay `idempotency_key` counts (`transactions.csv` + `payment-replay` drill).
 
 ### 1.3 Technical Execution, Modularity, and API-First Design (20%)
-- **Modular package:** 29 focused Python modules (6,198 lines) under `code/src/recoverready/` with strict Pydantic v2 models (`models.py`) and zero circular coupling.
-- **API-first contract (`app.py`, `INTEGRATION.md`):** 20 versioned `/api/v1/*` routes + `/health`, `/openapi.json`, `/console`, idempotency keys, pagination, HTML/JSON report exports, and 4 mock enterprise endpoints.
+- **Modular package:** 29 focused Python modules (6,174 lines) under `code/src/recoverready/` with strict Pydantic v2 models (`models.py`) and zero circular coupling.
+- **API-first contract (`app.py`, `INTEGRATION.md`):** 20 versioned `/api/v1/*` routes + `/health` and `/openapi.json` (with Next.js `308` redirect on legacy `/console` links), idempotency keys, pagination, HTML/JSON report exports, and 4 mock enterprise endpoints.
 - **DBMS and caching engineering (`store.py`, `cache.py`):** WAL-tuned thread-local pooled SQLite (schema v3, 32 MiB page cache, 128 MiB mmap, 6 secondary/partial indexes, `json_valid` triggers, single-query `LEFT JOIN` audit verification) paired with a thread-safe bounded content-addressed `LRUCache` with single-flight miss coalescing and parallel `ThreadPoolExecutor` comparisons.
 - **Single-container reproducible build:** Multi-stage `Dockerfile` builds Next.js 16.5 Field Report + FastAPI + Debian `restic`, passing `bash .github/scripts/self-check.sh` (**160 passed, 1 skipped** under `--network=none`, HTTP `8080` healthy).
 
@@ -41,9 +41,8 @@ This document maps every Expected Outcome, Core Requirement, and Scoring Criteri
 - **Three-layer rehearsal validation (`exercises.py`):** Per-file SHA-256 + tree Merkle root, $O(1)$-RAM streaming Shannon entropy ransomware screen, and SQLite PRAGMA/foreign-key/canary checks.
 
 ### 1.5 User Experience and Clarity for Engineers and Application Owners (10%)
-- **Dual-audience interfaces on one port (`8080`):**
-  - **Field Report (`/`):** Clean React/Next.js decision interface focused on workload owners, replay comparisons, impact summaries, and downloadable reports.
-  - Field Report also exposes decision policy, strategy comparison, bottleneck attribution, tier readiness with staleness, fault drills, evidence-chain verification, and inline `point.state` decision tables.
+- **Single consolidated reviewer-facing interface on port `8080` (`Field Report` at `/`):**
+  - Combines the workload-owner overview (`IncidentPlanner.jsx`, `RecoveryResults.jsx`, `WorkloadBriefing.jsx`, downloadable reports) with collapsible engineering controls (**Change recovery assumptions** and **Readiness tools** via `RecoveryAnalysis.jsx`, `RecoveryPoints.jsx`, `ReadinessTools.jsx`, and `ExerciseEvidence.jsx`) covering strategy comparison, bottleneck attribution, tier readiness with staleness, fault drills, evidence-chain verification, and inline `point.state` decision tables.
 - **Actionable reporting (`reports.py`):** Escaped HTML management summary naming the synthetic action owner, customer journey at risk, exact blocker or RTO headroom, next action, and collapsible engineering appendix.
 
 ### 1.6 Business Value, Scalability, and Feasibility for Enterprise Adoption (10%)

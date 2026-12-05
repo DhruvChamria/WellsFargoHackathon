@@ -1,39 +1,46 @@
 RecoverReady UC02 Team T10 · local submission verification
 
 Build and runtime
-The unchanged organizer self-check exited 0. Docker Desktop 29.8.0 built
-the candidate, ran all 66 pytest tests with --network=none, and received
-an HTTP response on container port 8080. The separate Compose check
-verified HTTP readiness, the 127.0.0.1:8080 host binding, and UID 10001.
-The Linux image reported restic 0.14.0 and pip check passed. The only
-self-check warning was the pending reviewer demo URL.
+The unchanged organizer self-check (.github/scripts/self-check.sh) exited 0 from a
+clean copy of main. Docker built the multi-stage image (Node 24 + Python 3.12 +
+Debian restic), ran the full pytest suite with --network=none and RR_REQUIRE_RESTIC=1
+(160 passed, 1 skipped opt-in Playwright module), and verified HTTP responses on
+container port 8080 across /, /console (308 redirect to /), /health (200),
+/api/v1/catalog, /api/v1/readiness, /api/v1/audit/verify, /api/v1/drills,
+POST /api/v1/runs (201), and POST /api/v1/compare (200) with --env-file .env.example.
+The container runs as non-root UID 10001:10001 and passed python -m pip check.
 
-Planner and browser
-The Chromium run passed keyboard submission, focus transfer, saved-run
-report and evidence retrieval, a 390 px viewport, dataset switching,
-host-space and bandwidth controls, and partial-workload comparison.
-It observed zero browser errors and zero external requests. Each seed-10
-archive uses the organizer schema and records hashes for seven members.
-The replay changed one integrity field and moved point age from 7 to
-25 minutes. The matched forecast stayed at 3,020 seconds. Free host
-space of 100 GB caused a 50 GB deficit. At 150 GB of capacity and
-100 Mbps, the modeled completion reached 13,520 seconds.
+Planner, analytics, and hardening
+- 160 automated offline tests pass across 13 test modules (including 300 randomized
+  scheduler invariant fuzz plans across exclusive_lane and fair_share in
+  code/test/test_hardening.py).
+- Identity replay catalogs (seed 10) verify that flipping a single integrity flag
+  shifts recovery point age from 7 to 25 minutes while preserving nominal completion
+  time (3,020 s), and that reducing TGT003 host free space to 100 GB triggers an
+  explicit 50 GB deficit block with actionable recourse.
+- Counterfactual bottleneck attribution, Bruneau R_loss, PERT 3-point RTO risk,
+  CPM float, queued_behind trace, and append-only result+decisions SHA-256 audit
+  chain verification are covered by automated assertions.
 
-Observed local evidence
-The Linux file and SQLite rehearsals passed 29 and 11 independent
-checks. They record local restic repository checks and the separately
-sealed fixture source. Three real local snapshots passed repository
-checks across the Silver file and Gold database and Kubernetes paths.
-The small and medium generators wrote and rehashed two 1 GB and two
-20 GB Linux versions. The generated payloads were removed from the
-isolated verification state after recording the manifests.
+Observed local rehearsal and scale evidence
+- Controlled rehearsals pass 30 independent checks on FX-LINUX, 12 on FX-DB
+  (SQLite), and 12 on FX-KUBE (including per-file SHA-256 + tree Merkle root,
+  O(1)-RAM streaming Shannon entropy ransomware screen, and format-aware database
+  PRAGMA/foreign-key/canary checks), plus real local restic check --read-data.
+- 5 GB on-disk payload benchmark (small_5gb, 5,000,000,000 bytes x 2 versions =
+  10 GB): parallel 4-thread build + independent SHA-256 rehash in 27.68 s, seal
+  verification in 2.84 s (~1.76 GB/s), streaming Shannon entropy screen in 4.62 ms,
+  followed by automatic scratch cleanup.
+- 500-workload enterprise catalog benchmark (datagen enterprise profile, 3,604
+  recovery points + 8 extension tables): generation in 0.09 s, catalog load in
+  0.07 s, scoped scenario plan in 4.7 ms, parallel 19-simulation compare in 10.9 ms.
 
-Delivery artifacts
-All seven slides rendered in PowerPoint. The local 3:00 demo decoded
-fully at 1920 x 1080 with captions and a synthesized narration track.
-The deck credits Team T10 collectively. Operator time savings and
-production recovery times have not been measured.
-
-Publication gates
-Official delivery requires a judge-accessible demo URL and an approved
-update to the organizer repository's submission branch.
+Delivery artifacts and remaining submission gates
+- Documentation, SVG diagrams (architecture.svg, topology.svg), README.md,
+  .env.example, and all 10 unchanged organizer files were verified for zero broken
+  links, valid XML, and zero committed secrets.
+- Presentation deck exists at docs/CodeItOn_LT_Demo_UC02_Team10_2026.pptx (7 slides,
+  guidance slide removed, zero bracketed placeholders).
+- Pending before the 06:00 IST hard freeze: add the judge-accessible unlisted
+  YouTube or Loom demo video URL to artifacts/demo/DEMO.md and run GitHub Actions
+  "Submission self-check" on main.

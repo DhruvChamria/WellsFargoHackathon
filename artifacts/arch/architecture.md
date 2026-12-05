@@ -35,7 +35,7 @@ At runtime, `recoverready.serve` (`code/src/recoverready/serve.py`) supervises t
 
 ## 3. Modular Code Structure (`code/src/recoverready/`)
 
-The Python backend comprises 29 modules (6,198 lines) organized by single responsibility, alongside two browser interfaces:
+The Python backend comprises 29 modules (6,174 lines) organized by single responsibility, paired with the consolidated Next.js 16.5 / React 19.3 Field Report interface (23 source/config files, including 11 React components under `code/src/recoverready/static/src/components/`):
 
 | Module / Directory | Responsibility |
 |---|---|
@@ -59,7 +59,7 @@ The Python backend comprises 29 modules (6,198 lines) organized by single respon
 | `store.py` | WAL-tuned, thread-local pooled SQLite store (schema v3, 32 MiB page cache, 128 MiB mmap, 6 secondary/partial indexes, `json_valid` triggers, single-query `LEFT JOIN` append-only SHA-256 audit chain covering `result_json` and `decisions_json`). |
 | `reports.py` | HTML-escaped management summary and engineering evidence report generator (`GET /api/v1/runs/{id}/report`). |
 | `integrations.py` | Ordered recovery runbook generator (`GET /api/v1/runs/{id}/runbook`) and read-only synthetic mock endpoints for CMDB, backup platform, monitoring, and ticketing. |
-| `static/` | Next.js 16.5 / React 19.3 Field Report with planning, readiness and evidence tools. |
+| `static/` | Next.js 16.5 / React 19.3 consolidated Field Report (`FieldReport.jsx`, `IncidentPlanner.jsx`, `RecoveryResults.jsx`, `RecoveryAnalysis.jsx`, `RecoveryPoints.jsx`, `ReadinessTools.jsx`, `ExerciseEvidence.jsx`, `WorkloadBriefing.jsx`, `Shell.jsx`, `Primitives.jsx`, `DesignSystem.jsx`) and same-origin `/api/v1/*` proxy. |
 
 ---
 
