@@ -1,6 +1,7 @@
 """Guarded artifact rehearsals with independent, retained validation checks."""
 
 from datetime import UTC, datetime
+from hashlib import sha256
 from pathlib import Path
 import shutil
 import sqlite3
@@ -34,6 +35,14 @@ def read_database(db: Path) -> dict:
             connection.close()
     except sqlite3.DatabaseError:
         return {"integrity": "unreadable"}
+
+
+def manifest_root(files: dict) -> str:
+    """Merkle root over (path, SHA-256) leaves, so one value commits to the whole recovered tree."""
+    level = [sha256(f"{path}\0{files[path]['sha256']}".encode()).digest() for path in sorted(files)]
+    while len(level) > 1:
+        level = [sha256(level[i] + level[min(i + 1, len(level) - 1)]).digest() for i in range(0, len(level), 2)]
+    return level[0].hex() if level else sha256(b"").hexdigest()
 
 
 def check(name, expected, actual) -> dict:
@@ -77,7 +86,7 @@ def rehearse(state: Path, restic: Restic, store, exercise: dict, run: dict, sele
         "point_id": selection["point_id"], "target_id": selection["target_id"],
         "fixture": selection["fixture"], "fixture_version": selection["fixture_version"],
         "started_at": exercise["started_at"], "status": "FAILED", "checks": [], "phases_s": {},
-        "materialization_source": "Sealed synthetic fixture mirror",
+        "materialization_source": "Sealed synthetic fixture mirror", "dataset_seed": SEED,
         "backup_role": "Local restic backup, snapshot discovery, and repository consistency",
         "modeled_completion_s": selection["completion_s"],
         "modeled_data_loss_s": selection["loss_s"],
@@ -120,6 +129,7 @@ def rehearse(state: Path, restic: Restic, store, exercise: dict, run: dict, sele
 
         phase = monotonic()
         result["checks"].extend(validate_payload(name, recovered, fixture.oracle))
+        result["manifest_root_sha256"] = manifest_root(manifest(recovered))
         result["checks"].append(check("Source seal unchanged", True, verify_seal(fixture)))
         result["phases_s"]["validate"] = round(monotonic() - phase, 6)
         result["status"] = "PASSED" if all(item["passed"] for item in result["checks"]) else "FAILED"
@@ -133,6 +143,7 @@ def rehearse(state: Path, restic: Restic, store, exercise: dict, run: dict, sele
         if owned:
             try:
                 shutil.rmtree(under(state, work))
+                result["cleanup"] = "SCRATCH_REMOVED"
             except (OSError, FixtureError):
                 result["status"] = "FAILED"
                 result["error"] = "SCRATCH_CLEANUP_FAILED"
