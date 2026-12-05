@@ -7,8 +7,8 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Status = Literal["MET", "AT_RISK", "FAILED", "BLOCKED"]
-DatasetId = Literal["organizer", "replay_baseline", "replay_integrity_failed"]
 Availability = Literal["available", "affected", "unavailable"]
+DatasetId = Literal["organizer", "replay_baseline", "replay_integrity_failed"]
 Identifier = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
 PositiveMinutes = Annotated[int, Field(ge=1, le=525600)]
 
@@ -194,6 +194,24 @@ class DatasetInfo(BaseModel):
     seed: int | None = None
 
 
+class HostShortfall(BaseModel):
+    target_id: str
+    required_bytes: int
+    available_bytes: int
+    reserved_bytes: int
+    shortfall_bytes: int
+
+
+class WorkloadImpact(BaseModel):
+    owner_role: str
+    rto_overrun_s: int | None
+    sensitivity_overrun_s: int | None
+    blocked_in_run: list[str]
+    potential_downstream: list[str]
+    customer_journey: str | None
+    next_action: str
+
+
 class WorkloadResult(BaseModel):
     workload_id: str
     name: str
@@ -228,6 +246,8 @@ class WorkloadResult(BaseModel):
     decisions: list[PointDecision] = Field(default_factory=list)
     decision_count: int = 0
     failed_jobs: list[dict] = Field(default_factory=list)
+    impact: WorkloadImpact | None = None
+    host_shortfalls: list[HostShortfall] = Field(default_factory=list)
 
 
 class RunResponse(BaseModel):

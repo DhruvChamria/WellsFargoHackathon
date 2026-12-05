@@ -65,3 +65,37 @@ def test_replay_decision_and_controls_persist(tmp_path):
         }).status_code == 409
     with TestClient(create_app(tmp_path)) as client:
         assert client.get(f"{runs}/{right['id']}").json() == right
+
+
+def test_bank_impact_reports_host_shortfall_and_validated_completion(tmp_path):
+    sample = {"scenario_id": "SCN002", "workload_ids": ["WL009"], "chain_assumption": "assumed_complete"}
+    with TestClient(create_app(tmp_path)) as client:
+        def submit(**target_overrides):
+            return client.post("/api/v1/runs", json={
+                **sample, "overrides": {"targets": {"TGT003": target_overrides}},
+            }).json()
+
+        blocked = submit(host_available_gb=100)
+        row = blocked["workloads"][0]
+        assert row["status"] == "BLOCKED"
+        assert row["completion_s"] is None
+        assert row["host_shortfalls"] == [{
+            "target_id": "TGT003", "required_bytes": 150_000_000_000, "reserved_bytes": 0,
+            "available_bytes": 100_000_000_000, "shortfall_bytes": 50_000_000_000,
+        }]
+        assert row["impact"]["owner_role"] == "Identity operations"
+        assert "WL020" in row["impact"]["potential_downstream"]
+        normal = submit(host_available_gb=150, bandwidth_mbps=800)["workloads"][0]
+        slow = submit(host_available_gb=150, bandwidth_mbps=100)["workloads"][0]
+        assert normal["completion_s"] == 3020 and slow["completion_s"] == 13520
+        assert slow["impact"]["rto_overrun_s"] == slow["completion_s"] - slow["rto_goal_s"]
+
+
+def test_blocked_cyber_run_prioritizes_security_action(tmp_path):
+    with TestClient(create_app(tmp_path)) as client:
+        run = client.post("/api/v1/runs", json={
+            "scenario_id": "SCN001", "workload_ids": ["WL009"], "chain_assumption": "strict",
+        }).json()
+        impact = run["workloads"][0]["impact"]
+        assert impact["owner_role"] == "Cyber recovery lead"
+        assert "before the compromise window" in impact["next_action"]

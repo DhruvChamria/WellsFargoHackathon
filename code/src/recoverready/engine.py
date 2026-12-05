@@ -1,11 +1,15 @@
 """Explainable recovery plans over the normalized catalog."""
 
+from collections import defaultdict
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from math import ceil
 
 from .catalog import GB, Catalog, number, utc
-from .models import PhaseTimes, PlanRequest, Point, PointDecision, Scenario, Target, TargetDecision, WorkloadResult
+from .models import (
+    HostShortfall, PhaseTimes, PlanRequest, Point, PointDecision, Scenario, Target, TargetDecision,
+    WorkloadImpact, WorkloadResult,
+)
 from .schedule import PROCESSING_BYTES_PER_SECOND, RETRIEVAL_SECONDS, VALIDATION_SECONDS, Calendar, Reservation, cycle_paths
 
 MODEL_VERSION = "recovery-model-1"
@@ -167,6 +171,67 @@ def severity(statuses):
     return max(statuses, key=SEVERITY.__getitem__, default="MET")
 
 
+def reverse_dependencies(graph):
+    dependents = defaultdict(set)
+    for workload, prerequisites in graph.items():
+        for prerequisite in prerequisites:
+            dependents[prerequisite].add(workload)
+    return dependents
+
+
+def downstream(start, dependents, allowed=None):
+    visited = {start}
+    pending = list(dependents.get(start, ()))
+    while pending:
+        key = pending.pop()
+        if key not in visited and (allowed is None or key in allowed):
+            visited.add(key)
+            pending.extend(dependents.get(key, ()))
+    return visited - {start}
+
+
+def add_workload_impacts(catalog, scenario, graph, results):
+    estate_dependents = reverse_dependencies(catalog.dependencies)
+    run_dependents = reverse_dependencies(graph)
+    dependency_blocked = {key for key, item in results.items() if "DEPENDENCY_BLOCKED" in item.reasons}
+    for key, item in results.items():
+        if item.status == "MET":
+            continue
+        potential = downstream(key, estate_dependents) - results.keys()
+        blocked = downstream(key, run_dependents, dependency_blocked) if item.status == "BLOCKED" else set()
+        platform = catalog.workloads[key].platform
+        owner = "Identity operations" if key == "WL009" else {
+            "Oracle": "Database operations", "PostgreSQL": "Database operations",
+            "SQL Server": "Database operations", "SQLite": "Database operations",
+            "Kubernetes": "Platform operations", "VMware": "Platform operations",
+        }.get(platform, "Application owner")
+        next_action = item.actions[0] if item.actions else "Review the recovery plan with the workload owner."
+        if item.host_shortfalls:
+            next_action = REMEDIES["HOST_CAPACITY_SHORT"]
+        elif scenario.kind == "RANSOMWARE" and item.status == "BLOCKED":
+            security_reason = next((reason for reason in (
+                "AFTER_COMPROMISE", "SCAN_SUSPICIOUS", "COPY_ISOLATION_REQUIRED", "IMMUTABILITY_REQUIRED",
+                "INTEGRITY_FAILED", "INTEGRITY_UNKNOWN", "SCAN_UNKNOWN", "CHAIN_UNPROVEN",
+            ) if reason in item.reasons), None)
+            if security_reason:
+                next_action = REMEDIES[security_reason]
+                owner = "Cyber recovery lead"
+        item.impact = WorkloadImpact(
+            owner_role=owner,
+            rto_overrun_s=max(0, item.completion_s - item.rto_goal_s) if item.completion_s is not None else None,
+            sensitivity_overrun_s=(
+                max(0, item.upper_completion_s - item.rto_goal_s) if item.upper_completion_s is not None else None
+            ),
+            blocked_in_run=sorted(blocked),
+            potential_downstream=sorted(potential),
+            customer_journey=(
+                "Mobile Banking sign-in and balance lookup (synthetic)"
+                if key == "WL020" or "WL020" in blocked or "WL020" in potential else None
+            ),
+            next_action=next_action,
+        )
+
+
 def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetime | None = None) -> ComputedPlan:
     if request.scenario_id not in catalog.scenarios:
         raise PlanInputError("unknown scenario ID")
@@ -267,6 +332,7 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
             (scenario.target_kind == "Fixture Vault") == (t.kind == "Fixture Vault")
         )]
         capacity_notes = []
+        host_shortfalls = {}
         for point in catalog.points_by_workload.get(key, ()):
             source = targets[catalog.jobs[point.job_id].source_id]
             point_reasons = assess_point(
@@ -274,17 +340,26 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
             )
             point_targets = []
             for target in target_options:
+                reserved = calendar.used.get(target.id, 0)
                 target_reasons = assess_target(
-                    target, scenario, workload.platform, workload.size_bytes, calendar.used.get(target.id, 0),
+                    target, scenario, workload.platform, workload.size_bytes, reserved,
                     workload.validator,
                 )
                 point_targets.append(TargetDecision(target_id=target.id, reasons=target_reasons))
                 if target_reasons and not point_reasons:
                     blockers.extend(target_reasons)
                     if "CAPACITY_SHORT" in target_reasons or "HOST_CAPACITY_SHORT" in target_reasons:
-                        note = capacity_shortfall_note(target, workload.size_bytes, calendar.used.get(target.id, 0))
+                        note = capacity_shortfall_note(target, workload.size_bytes, reserved)
                         if note:
                             capacity_notes.append(note)
+                    if set(target_reasons) <= {"CAPACITY_SHORT", "HOST_CAPACITY_SHORT"} and (
+                        "HOST_CAPACITY_SHORT" in target_reasons and target.host_available_bytes is not None
+                    ):
+                        host_shortfalls[target.id] = HostShortfall(
+                            target_id=target.id, required_bytes=workload.size_bytes,
+                            available_bytes=target.host_available_bytes, reserved_bytes=reserved,
+                            shortfall_bytes=workload.size_bytes + reserved - target.host_available_bytes,
+                        )
                 if not point_reasons and not target_reasons:
                     choice = calendar.propose(source, target, release, workload.size_bytes, workload.size_bytes)
                     trust_rank = 1 if soft_trust(point) else 0
@@ -298,6 +373,7 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
         decisions[key] = [item.model_dump() for item in records]
         result.decisions, result.decision_count = records[:20], len(records)
         if not pairs:
+            result.host_shortfalls = [host_shortfalls[key] for key in sorted(host_shortfalls)]
             if not blockers and records:
                 present = {reason for option in records for reason in option.reasons}
                 blockers = [reason for reason in CONTRIBUTION_ORDER if reason in present]
@@ -349,6 +425,7 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
 
     for key, choice in reservations.items():
         results[key].concurrent_jobs = calendar.concurrency(choice)
+    add_workload_impacts(catalog, scenario, graph, results)
     ordered = [results[key] for key in scheduled] + [results[key] for key in sorted(results.keys() - reservations.keys())]
     actions = list(dict.fromkeys(action for result in ordered for action in result.actions))
     assumptions = [
@@ -369,7 +446,8 @@ def build_plan(catalog: Catalog, request: PlanRequest, run_id: str, now: datetim
         "request": request.model_dump(mode="json"), "requested": sorted(requested),
         "affected": sorted(affected), "unavailable": sorted(unavailable),
         "targets": {
-            key: {"available_bytes": target.available_bytes, "bandwidth_mbps": target.bandwidth_mbps,
+            key: {"available_bytes": target.available_bytes, "host_available_bytes": target.host_available_bytes,
+                  "bandwidth_mbps": target.bandwidth_mbps,
                   "slots": target.slots, "network_available": target.network_available,
                   "credential_available": target.credential_available}
             for key, target in targets.items()
