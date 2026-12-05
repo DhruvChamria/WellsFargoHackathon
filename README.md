@@ -1,6 +1,7 @@
-# RecoverReady — Backup & Recovery Simulator (UC02, Team T10)
+# RecoverReady · UC02 · Team T10
 
-## Table of Contents
+## Table of contents
+
 - [Problem](#problem)
 - [Solution](#solution)
 - [Architecture](#architecture)
@@ -10,90 +11,60 @@
 - [Team](#team)
 
 ## Problem
-Our use case is in [`USE_CASE.md`](USE_CASE.md); the full problem statement and synthetic data are
-in [`docs/`](docs/). The question we answer: **"If a critical system fails today, can we recover
-it safely, from where, and how quickly?"** A backup that merely "completed" proves nothing — the
-gap we close is turning an organiser's raw backup inventory (20 workloads, 12 platforms, 1,499
-recovery points, 4 recovery sites) into an explainable, non-hard-coded verdict: which point is
-actually trustworthy, where it can land, how long that will really take under shared capacity, and
-— for a bank — what it costs to choose security over speed.
+
+A completed backup leaves four questions open. Which recovery point can we trust, where can we recover it, when could service be validated, and what would stop us? For a bank, promoting a suspect copy could carry more risk than missing a target. The [use case](USE_CASE.md) and [organizer materials](docs/) supply synthetic workload, incident and backup data for these decisions.
 
 ## Solution
-A pure-Python decision engine evaluates every candidate recovery point against trust rules
-(integrity, malware scan, retention, ransomware/corruption cutoff, immutability, isolation), then
-every candidate destination against feasibility rules (region, platform, network, credentials,
-repository capacity, **host-side** capacity), then schedules the recovery through a shared
-bandwidth/slot calendar that is dependency-aware and detects cycles. The result for every
-workload is **MET / AT_RISK / FAILED / BLOCKED**, with a named reason, a remedy, and — for
-blocked or missed targets — the business impact on dependent workloads. Two controlled recovery
-rehearsals (one file workload, one database) produce real validation evidence (hashes, row
-counts, foreign-key checks, a canary query) against a sealed synthetic fixture; a real `restic`
-snapshot and repository integrity check run alongside them, fully offline, with no actual restore
-and no connection to production. A thin HTML/JS dashboard and a FastAPI JSON API expose the same
-decisions, so every number on screen traces back to a reason code and an evidence record, not a
-magic constant.
+
+RecoverReady checks copy trust and target feasibility before allocating bandwidth, destination slots and capacity. It schedules dependencies before consumers and retains the reason for each rejected point or destination. Results show modeled RPO loss and RTO, scheduled coverage, operating actions and downstream impacts. Business labels and owner roles are synthetic.
+
+The console opens in **Strict** mode. The archive supplies 1,499 incremental points without verified full ancestry. **Forecast** mode lets an engineer explore a conditional plan under an explicit chain assumption. A modeled verdict, a local restic snapshot and a synthetic rehearsal validator are shown as separate evidence.
+
+### One-field recovery replay
+
+1. Select **Identity replay · baseline**, scenario `SCN002`, and workload `WL009` only. Enable **Forecast** under Change recovery assumptions. The baseline picks `RP00733`, 7 minutes before the incident.
+2. Change the dataset to **Identity replay · latest point failed integrity** and plan again. Exactly one input field has changed. The planner rejects `RP00733` and moves to `RP00735`, 25 minutes before the incident. The estimated validation time remains 3,020 seconds. The run and report retain the archive SHA-256.
+3. On the same run scope, set `TGT003` host free space to 100 GB to see the 50 GB shortfall and potential Mobile Banking impact. At 150 GB, reduce bandwidth from 800 to 100 Mbps to see the completion estimate move from 3,020 to 13,520 seconds.
+
+The other paths cover ransomware, accidental deletion, database corruption, Kubernetes workload loss and an unavailable component. The approved file and SQLite exercises record genuine local restic checks and verify materialized synthetic data independently. See the [technical note](docs/TECHNICAL-NOTE.md), [decision evidence](artifacts/evidence/) and [demo](artifacts/demo/DEMO.md).
 
 ## Architecture
-![Architecture: UI -> API -> decision engine -> data adapter -> SQLite/audit log, in one Docker container](artifacts/arch/architecture.svg)
 
-One Docker container serves the static HTML/JS dashboard and a FastAPI JSON API over it; every
-request the API accepts goes straight into a pure-Python decision engine, never a database query
-pretending to be a decision. The engine runs each candidate recovery point and destination through
-seven named gates — recovery-point trust, target feasibility, the dependency graph (cycle
-detection), repository *and* host-side capacity, the bandwidth/slot schedule, the resulting RPO/RTO
-verdict, and validation — before anything is persisted. The organiser's read-only CSV/JSON archive
-and our synthetic overlay are loaded through a single typed data adapter (`catalog.py`), so the
-engine never sees a raw file. Every run, plus its decisions, exercises and the restic proof layer's
-evidence, is written to SQLite as an append-only audit trail that the API reads back for `/report`
-and `/decisions`. Nothing is hard-coded: a `chain_assumption` toggle (`assumed_complete` default /
-`strict`, switchable from the dashboard) demonstrably changes every organiser scenario's result,
-and every modelling assumption in force is listed in the run's `warnings` (shown in both the
-dashboard and the HTML report under "Assumptions"/"Technical appendix") — including the time-model
-constants that drive every timing estimate: 10 s retrieval, 10 s validation, 100 MB/s processing
-(`schedule.py`), none of which are derived from the organiser data or any paper. See
-[`artifacts/arch/architecture.md`](artifacts/arch/architecture.md) for the file-to-box mapping.
+![RecoverReady decision and rehearsal architecture](artifacts/arch/architecture.svg)
+
+One container serves the console and API. The catalog adapter validates the organizer archive and same-schema generated variants. The Python planner evaluates trust, target and capacity constraints, then orders the work on a shared resource calendar. SQLite preserves each run and its evidence. The rehearsal runs inside an app-owned local workspace. See [architecture and topology](ARCHITECTURE.md).
 
 ## How to run
-```bash
-# Clone
-git clone <this-repo-url>
-cd <this-repo>
 
-# Build & run with Docker (also builds a bundled offline restic binary)
-docker build -t recoverready .
-docker run --env-file .env.example -p 8080:8080 recoverready
-# or:
+```sh
 docker compose up --build
-
-# Then open http://localhost:8080 , or curl http://localhost:8080/health
-
-# Run tests locally (no Docker)
-cd code
-pip install -r requirements.txt -c constraints.txt
-PYTHONPATH=src python -m pytest -q
 ```
-The organiser's own `.github/scripts/self-check.sh` runs the same build/test/start sequence from a
-fresh clone with no internet access.
+
+Open `http://127.0.0.1:8080`. Readiness is at `http://127.0.0.1:8080/health`. Compose publishes on loopback. To run the organizer's local build, offline tests and startup checks from the repository root:
+
+```sh
+bash .github/scripts/self-check.sh
+```
+
+Export both replay catalogs and member SHA-256 manifests into owned container state:
+
+```sh
+docker compose exec recoverready python -m recoverready.cli catalog-fixtures --seed 10
+```
+
+The image installs dependencies at build time. Planning, tests, reports and rehearsals run offline. `.env.example` documents the runtime configuration.
 
 ## Tech stack
-- **Frontend:** Static HTML/JS/CSS served by FastAPI (`code/src/recoverready/static/`) — no build
-  step, no framework, works offline.
-- **Backend:** Python 3.12, FastAPI + Uvicorn, a dependency-free deterministic decision engine
-  (`engine.py`, `schedule.py`).
-- **Database:** SQLite (`store.py`) for run history, decisions, exercises and idempotency keys.
-- **Other:** `restic` 0.17.3 (bundled in the Docker image) for real snapshot + repository-check
-  evidence; no LLM/GenAI calls in the decision path — AI, if used at all, is confined to
-  explaining an already-computed, deterministic result, never to producing it.
+
+- Python 3.12, FastAPI and Uvicorn for the decision service.
+- HTML, CSS and JavaScript served locally with no frontend build step.
+- SQLite for run history, idempotency and rehearsal evidence.
+- Debian-packaged restic for snapshots and repository data checks on synthetic fixtures.
 
 ## Security
-Secrets/config come from environment variables only (see `.env.example`); no secrets are
-committed, and `.env` is git-ignored. The organiser's synthetic data contains no real customer,
-employee or production data, and nothing in this prototype connects to production or performs an
-actual restore. Guardrails enforced in code, not just displayed: ransomware scenarios hard-reject
-any point that isn't immutable, isolated and taken before the compromise window; a corruption
-cutoff rejects any point created after it; security-first point selection always prefers verified,
-clean evidence over a fresher but less-trustworthy copy. The app runs as a non-root user in
-Docker, ships a `HEALTHCHECK`, and sets standard hardening response headers.
+
+The planner uses verified evidence and modeled isolation requirements for cyber recovery. The local rehearsal path requires explicit operator approval and limits filesystem operations to app-owned synthetic state. The image runs as a non-root user, and the loopback console assumes a trusted local operator. Enterprise adoption calls for authenticated access, approved read-only data imports and security review. The project uses synthetic data only and has no production connection.
 
 ## Team
-Team T10 — members are in [`submission.yaml`](submission.yaml).
+
+Team T10 · UC02. See [the organizer roster](submission.yaml).

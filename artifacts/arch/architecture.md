@@ -16,22 +16,20 @@ all inside one Docker container. File-for-file, the boxes map to: `app.py` (UI+A
   dependency-wave scheduler and shared bandwidth/slot calendar run real computation over it;
   restic really creates a snapshot and runs `check --read-data` against a local repository inside
   the Docker image, fully offline.
-- **Simulated, and labelled as such:** there is no backup product integration and no actual
-  restore into any environment (the problem statement explicitly forbids touching production or
-  performing a real restore). The two controlled-recovery rehearsals validate data rebuilt from a
-  sealed synthetic fixture, not bytes read back from the restic snapshot. Every run's `warnings`
+- **Simulated:** workloads, target capability and recovery times are modeled. The two controlled
+  rehearsals materialize files from a sealed synthetic fixture. The local restic repository supplies
+  separate snapshot and repository-check evidence. Every run's `warnings`
   list states the modelling assumptions in force (chain_assumption mode, security-first ordering,
   single-lane transfer, RTO sensitivity) so nothing is a hidden constant.
 
 ## Key design decisions
 
-- **`chain_assumption` toggle** (`assumed_complete` default / `strict`): the organiser archive has
-  no full-backup lineage evidence for any point, so a hard-coded chain check would block every
-  recovery on every scenario. Default mode treats archive points as self-contained and flags the
-  assumption (`chain_assumed`); `strict` mode reproduces the fully-blocked result, proving the
-  toggle — not a hidden constant — controls the outcome.
+- **Chain evidence.** The console opens in Strict mode. The explicit Forecast setting treats archive
+  points as self-contained and displays the assumption. Existing API clients retain the prior default.
 - **Security-first selection**: among points that pass every mandatory check, a verified/clean
   point is always preferred over a newer one kept only because unknown evidence was not mandatory
   here (`evidence_conditional`). Trust is never traded away for a smaller RPO.
 - **Host capacity is modelled separately from repository capacity** (`host_available_gb`), because
   the organiser's `recovery_targets.csv` only ever models repository free space.
+- **Repeatable catalog pair.** The allowlisted seed-10 catalogs share the organizer schema. Changing
+  one point's integrity flag demonstrates the deterministic fallback and its change in data loss.

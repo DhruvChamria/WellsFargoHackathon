@@ -2,7 +2,7 @@
 
 RecoverReady is a Data Protection and Recovery **Simulator**. It answers: *if this system fails now, can it be recovered safely, from where, and how quickly?* It runs on synthetic data, connects to no production system and performs no actual restore.
 
-This document describes the code as of commit `d697094`. Statements about behaviour were checked by running that commit.
+This document describes the submission candidate. Each run retains the source dataset, model assumptions and any local rehearsal evidence.
 
 ## 1. Idea: three separate proofs
 
@@ -25,7 +25,8 @@ One container: Python 3.12, FastAPI, a static HTML/CSS/JavaScript dashboard with
 | Module (`code/src/recoverready/`) | Responsibility |
 |---|---|
 | `catalog.py`, `data/overlay-v1.json` | Reads the organiser archive without editing it; adds synthetic assumptions (target platforms, fixture workloads, extra scenarios); versions the catalog by hash |
-| `engine.py` | Trust gate, target gate, selection, verdicts, reasons and remedies, coverage |
+| `replay_catalogs.py` | Derives two deterministic archives with the organizer schema and per-member SHA-256 manifests |
+| `engine.py` | Trust gate, target gate, point selection, coverage, host shortfall and business impact |
 | `schedule.py` | Slot, capacity and transfer-lane calendar; time breakdown; cycle detection |
 | `models.py` | Strict request and response contracts |
 | `app.py` | API, request guard, idempotency, saved-run compatibility |
@@ -41,7 +42,7 @@ The organiser data has 20 workloads on 12 platforms, 1,683 backup jobs, 1,499 re
 
 ## 4. Decision pipeline
 
-1. **Request:** scenario, optional workload subset, what-if overrides, chain setting.
+1. **Request:** allowlisted dataset, scenario, optional workload subset, what-if overrides and chain setting.
 2. **Dependencies:** prerequisites that are affected or unavailable are included. A cycle member is reported with its path; dependents are blocked.
 3. **Trust gate, per recovery point.** Rejects: withdrawn; policy disabled; job not successful; dated after the incident; older than retention; failed integrity; suspicious scan; taken at or after a known compromise or corruption time; missing required immutability or isolation; unproven backup chain (strict mode); source unavailable. Unknown integrity or scan results are rejected when the scenario requires that evidence.
 4. **Target gate:** enabled, site, type, platform, isolation, network, credentials, repository space, host space, slots, bandwidth, validator, immutability. Space is counted cumulatively across the plan.
@@ -61,7 +62,9 @@ The organiser data has 20 workloads on 12 platforms, 1,683 backup jobs, 1,499 re
 
 These are chosen for the simulation. They are not measurements and do not come from the organiser data or a paper. Every run lists them.
 
-**Backup chain.** All 1,499 organiser points are labelled incremental and no full-backup lineage is supplied. By default (`assumed_complete`) they are treated as self-contained, and every `MET` that depends on this is shown as *"MET (assuming chain complete)"*. In `strict` mode they are rejected, and the organiser scenarios are blocked.
+**Backup chain.** All 1,499 organizer points are labelled incremental and no full-backup lineage is supplied. The console opens in `strict` mode and rejects them. The API preserves its existing `assumed_complete` default for compatible callers. Forecast verdicts label the assumption in the console and report.
+
+**Audit replay.** The two generated catalogs share the same workloads, jobs, targets and incident configuration. One integrity cell changes between them. Run records keep their dataset label, version and archive digest. Reports render the persisted decisions. The browser compares duration only when the scheduled workload IDs match. It shows incomplete coverage when a workload is blocked.
 
 ## 5. API
 
@@ -86,6 +89,7 @@ Enforced in code:
 - Requests: unknown fields and non-finite numbers rejected; cross-origin posts refused; JSON only; 64 KiB body limit; duplicate keys rejected.
 - Responses carry a content security policy and related headers; report content is HTML-escaped; the dashboard inserts no raw HTML.
 - The container runs as a non-root user with a health check.
+- Compose exposes the service on loopback. The organizer dataset with its fixture overlay is the only dataset eligible for local rehearsals.
 
 Limits of these controls: the API has **no authentication**; the approval flag records intent and is not access control; isolation and immutability are modelled attributes, not demonstrated infrastructure.
 
