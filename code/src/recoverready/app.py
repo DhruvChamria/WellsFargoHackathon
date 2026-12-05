@@ -191,7 +191,20 @@ def create_app(state_dir: Path | None = None, restic_binary: str | None = None) 
         item = ready().store.run(run_id)
         if item is None:
             error(404, "RUN_NOT_FOUND", "This run is unavailable.")
-        return item
+        run, decisions = item
+        if "coverage" not in run:
+            # Upgrade compatibility: a run saved before the `coverage` field existed. Derive it
+            # from the fields that have always been there, instead of rejecting the old record.
+            scheduled_ids = set(run.get("schedule", ()))
+            workloads = run.get("workloads", ())
+            run["coverage"] = {
+                "scheduled": len(scheduled_ids), "blocked": len(workloads) - len(scheduled_ids),
+                "total": len(workloads),
+                "blocked_workload_ids": sorted(
+                    entry["workload_id"] for entry in workloads if entry["workload_id"] not in scheduled_ids
+                ),
+            }
+        return run, decisions
 
     def read_exercise(exercise_id):
         item = ready().store.exercise(exercise_id)

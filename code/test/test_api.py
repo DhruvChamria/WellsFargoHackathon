@@ -41,6 +41,33 @@ def test_chain_assumption_is_a_real_api_toggle(tmp_path):
         assert "coverage" in default_run and "coverage" in strict_run
 
 
+def test_reading_a_run_saved_before_coverage_existed_does_not_500(tmp_path):
+    """Upgrade compatibility (issue #1, Thread 5): a run persisted by an older build has no
+    `coverage` field in its stored JSON. GET /runs/{id} and its report must derive it, not 500."""
+    import json
+
+    payload = {"scenario_id": "FX-KUBE-LOSS", "overrides": {"workloads": {"FX-KUBE": {"availability": "unavailable"}}}}
+    with TestClient(create_app(tmp_path)) as client:
+        run = client.post("/api/v1/runs", json=payload).json()
+        run_id = run["id"]
+        assert run["coverage"] == {"scheduled": 1, "blocked": 1, "total": 2, "blocked_workload_ids": ["FX-KUBE"]}
+
+        store = client.app.state.store
+        with store.transaction() as connection:
+            row = connection.execute("SELECT result_json FROM runs WHERE id=?", (run_id,)).fetchone()
+            old_shape = json.loads(row["result_json"])
+            del old_shape["coverage"]  # simulate a run saved before the coverage field existed
+            connection.execute("UPDATE runs SET result_json=? WHERE id=?", (json.dumps(old_shape), run_id))
+
+        fetched = client.get(f"/api/v1/runs/{run_id}")
+        assert fetched.status_code == 200
+        assert fetched.json()["coverage"] == run["coverage"]
+
+        report = client.get(f"/api/v1/runs/{run_id}/report")
+        assert report.status_code == 200
+        assert "1 of 2 workloads scheduled" in report.text
+
+
 def test_simultaneous_same_key_has_one_result(tmp_path):
     with TestClient(create_app(tmp_path)) as client:
         def submit(_):
