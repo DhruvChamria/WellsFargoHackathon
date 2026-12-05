@@ -1,0 +1,431 @@
+{
+  "plan": {
+    "id": "e5e1182e-97ee-403e-b26b-7c220313f432",
+    "catalog_version": "0a1515ee81f0e0b746ade1a48dc21c3adf44d4dfd928121c900ce1f41efd5e1a",
+    "model_version": "recovery-model-1",
+    "scenario_id": "FX-DELETION",
+    "scenario_name": "Accidental file deletion",
+    "incident_time": "2026-11-25T12:00:00Z",
+    "created_at": "2026-12-05T16:18:25.056595Z",
+    "effective_inputs": {
+      "affected": [
+        "FX-LINUX"
+      ],
+      "compromise_time": null,
+      "request": {
+        "chain_assumption": "strict",
+        "dataset_id": "organizer",
+        "overrides": {
+          "points": {},
+          "targets": {},
+          "workloads": {}
+        },
+        "scenario_id": "FX-DELETION",
+        "workload_ids": [
+          "FX-LINUX"
+        ]
+      },
+      "requested": [
+        "FX-LINUX"
+      ],
+      "required_target_type": "Fixture Vault",
+      "targets": {
+        "FX-BACKUP": {
+          "available_bytes": 1000000000,
+          "bandwidth_mbps": 100,
+          "credential_available": true,
+          "host_available_bytes": null,
+          "network_available": true,
+          "slots": 2
+        },
+        "FX-VAULT": {
+          "available_bytes": 1000000000,
+          "bandwidth_mbps": 100,
+          "credential_available": true,
+          "host_available_bytes": null,
+          "network_available": true,
+          "slots": 2
+        },
+        "TGT001": {
+          "available_bytes": 28000000000000,
+          "bandwidth_mbps": 1000,
+          "credential_available": true,
+          "host_available_bytes": null,
+          "network_available": true,
+          "slots": 5
+        },
+        "TGT002": {
+          "available_bytes": 60000000000000,
+          "bandwidth_mbps": 500,
+          "credential_available": true,
+          "host_available_bytes": null,
+          "network_available": true,
+          "slots": 3
+        },
+        "TGT003": {
+          "available_bytes": 100000000000000,
+          "bandwidth_mbps": 800,
+          "credential_available": true,
+          "host_available_bytes": null,
+          "network_available": true,
+          "slots": 4
+        },
+        "TGT004": {
+          "available_bytes": 60000000000000,
+          "bandwidth_mbps": 300,
+          "credential_available": true,
+          "host_available_bytes": null,
+          "network_available": true,
+          "slots": 2
+        }
+      },
+      "unavailable": [],
+      "unavailable_regions": [],
+      "unavailable_targets": []
+    },
+    "aggregate_status": "MET",
+    "warnings": [
+      "Catalog estimates use modeled staging compatibility and runbook checks.",
+      "Archive incremental ancestry is unverified. chain_assumption=\"strict\": points lacking a proven full-chain ancestor are rejected (CHAIN_UNPROVEN).",
+      "Fixture snapshots are explicitly complete regardless of chain_assumption.",
+      "Security-first selection: among eligible points, verified/clean evidence is preferred over recency; a point kept only because unknown evidence was not mandatory here is flagged evidence_conditional.",
+      "One exclusive transfer lane per endpoint. RTO upper sensitivity is 125% of nominal.",
+      "Time model constants (not derived from any paper or the organiser data): retrieval 10 s, validation 10 s, processing 100 MB/s."
+    ],
+    "workloads": [
+      {
+        "workload_id": "FX-LINUX",
+        "name": "Document server",
+        "status": "MET",
+        "rpo_goal_s": 900,
+        "rto_goal_s": 300,
+        "rpo_status": "MET",
+        "rto_status": "MET",
+        "loss_s": 300,
+        "completion_s": 22,
+        "upper_completion_s": 28,
+        "point_id": "FX-LINUX-P1",
+        "point_time": "2026-11-25T11:55:00Z",
+        "source_id": "FX-BACKUP",
+        "target_id": "FX-VAULT",
+        "start_s": 0,
+        "phases": {
+          "dependency_wait": 0,
+          "queue": 0,
+          "retrieval": 10,
+          "transfer": 1,
+          "processing": 1,
+          "validation": 10
+        },
+        "recovered_bytes": 4194304,
+        "transfer_bytes": 4194304,
+        "bandwidth_mbps": 100,
+        "wave": 1,
+        "concurrent_jobs": 1,
+        "target_reserved_bytes": 4194304,
+        "bottleneck": "retrieval",
+        "fixture": "linux",
+        "fixture_version": 1,
+        "exercise_eligible": true,
+        "chain_assumed": false,
+        "evidence_conditional": false,
+        "reasons": [],
+        "actions": [],
+        "decisions": [
+          {
+            "point_id": "FX-LINUX-P2",
+            "created": "2026-11-25T11:59:00Z",
+            "source_id": "FX-BACKUP",
+            "stored_bytes": 4194304,
+            "reasons": [
+              "INTEGRITY_FAILED"
+            ],
+            "targets": [
+              {
+                "target_id": "FX-VAULT",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "FX-LINUX-P1",
+            "created": "2026-11-25T11:55:00Z",
+            "source_id": "FX-BACKUP",
+            "stored_bytes": 4194304,
+            "reasons": [],
+            "targets": [
+              {
+                "target_id": "FX-VAULT",
+                "reasons": []
+              }
+            ]
+          }
+        ],
+        "decision_count": 2,
+        "failed_jobs": [],
+        "impact": null,
+        "host_shortfalls": []
+      }
+    ],
+    "schedule": [
+      "FX-LINUX"
+    ],
+    "duration_bounds": {
+      "nominal_s": 22,
+      "upper_s": 28
+    },
+    "coverage": {
+      "blocked": 0,
+      "blocked_workload_ids": [],
+      "scheduled": 1,
+      "total": 1
+    },
+    "actions": [],
+    "dataset": {
+      "id": "organizer",
+      "label": "Organizer archive",
+      "archive_sha256": "29e33b48893c8b93d575dcf73a4235de9f6717543a5cb0bfd5eafe031c5a1b04",
+      "seed": null
+    }
+  },
+  "evidence": {
+    "backup": {
+      "checked_at": "2026-12-05T16:18:32.004536Z",
+      "elapsed_s": 6.234,
+      "fixture": "linux",
+      "fixture_version": 1,
+      "logical_time": "2026-11-25T11:55:00Z",
+      "manifest_sha256": "417bf0c7f395ddadd384788925469523b6e7ba09a54127ce964406b7bf280133",
+      "product": "restic",
+      "repository_check": "PASSED",
+      "reused": false,
+      "snapshot_id": "6baccb802e0ad6baf10eb7cdb084803b86d5663b3b9232ff4f27f53f8bb3736d",
+      "tier": "Silver"
+    },
+    "backup_role": "Local restic backup, snapshot discovery, and repository consistency",
+    "checks": [
+      {
+        "actual": false,
+        "expected": false,
+        "name": "Synthetic working-copy marker removed",
+        "passed": true
+      },
+      {
+        "actual": [
+          "duplicate/data-000.bin",
+          "duplicate/data-001.bin",
+          "duplicate/data-002.bin",
+          "random/data-000.bin",
+          "random/data-001.bin",
+          "random/data-002.bin",
+          "records/control.txt",
+          "records/data-000.bin",
+          "records/data-001.bin",
+          "records/incident-marker.txt",
+          "repeat/data-000.bin",
+          "repeat/data-001.bin",
+          "repeat/data-002.bin"
+        ],
+        "expected": [
+          "duplicate/data-000.bin",
+          "duplicate/data-001.bin",
+          "duplicate/data-002.bin",
+          "random/data-000.bin",
+          "random/data-001.bin",
+          "random/data-002.bin",
+          "records/control.txt",
+          "records/data-000.bin",
+          "records/data-001.bin",
+          "records/incident-marker.txt",
+          "repeat/data-000.bin",
+          "repeat/data-001.bin",
+          "repeat/data-002.bin"
+        ],
+        "name": "File manifest",
+        "passed": true
+      },
+      {
+        "actual": 4096,
+        "expected": 4096,
+        "name": "duplicate/data-000.bin bytes",
+        "passed": true
+      },
+      {
+        "actual": "1066aad4eb97baf73f02c590b2ff5345bea5fd13f893daa78f6f70ae6b49b088",
+        "expected": "1066aad4eb97baf73f02c590b2ff5345bea5fd13f893daa78f6f70ae6b49b088",
+        "name": "duplicate/data-000.bin SHA-256",
+        "passed": true
+      },
+      {
+        "actual": 4096,
+        "expected": 4096,
+        "name": "duplicate/data-001.bin bytes",
+        "passed": true
+      },
+      {
+        "actual": "1066aad4eb97baf73f02c590b2ff5345bea5fd13f893daa78f6f70ae6b49b088",
+        "expected": "1066aad4eb97baf73f02c590b2ff5345bea5fd13f893daa78f6f70ae6b49b088",
+        "name": "duplicate/data-001.bin SHA-256",
+        "passed": true
+      },
+      {
+        "actual": 830657,
+        "expected": 830657,
+        "name": "duplicate/data-002.bin bytes",
+        "passed": true
+      },
+      {
+        "actual": "6854ba75933b7e9d830325811af455dfbfcd9942a160a0ff7f1a961239bd13ae",
+        "expected": "6854ba75933b7e9d830325811af455dfbfcd9942a160a0ff7f1a961239bd13ae",
+        "name": "duplicate/data-002.bin SHA-256",
+        "passed": true
+      },
+      {
+        "actual": 4096,
+        "expected": 4096,
+        "name": "random/data-000.bin bytes",
+        "passed": true
+      },
+      {
+        "actual": "4d5c0e72ea1c1dd27513a624eb86c2ce7626402153e5e2a987ddc2658b875428",
+        "expected": "4d5c0e72ea1c1dd27513a624eb86c2ce7626402153e5e2a987ddc2658b875428",
+        "name": "random/data-000.bin SHA-256",
+        "passed": true
+      },
+      {
+        "actual": 1048576,
+        "expected": 1048576,
+        "name": "random/data-001.bin bytes",
+        "passed": true
+      },
+      {
+        "actual": "079ae7f47ebb736e141d310177e33244463063d1cca25b3b339660d2cee6d9e5",
+        "expected": "079ae7f47ebb736e141d310177e33244463063d1cca25b3b339660d2cee6d9e5",
+        "name": "random/data-001.bin SHA-256",
+        "passed": true
+      },
+      {
+        "actual": 625026,
+        "expected": 625026,
+        "name": "random/data-002.bin bytes",
+        "passed": true
+      },
+      {
+        "actual": "5e09352fdc1b2e75e7ef39df00a82ca7368c4fc1448ac4d13bbe211707b29ff3",
+        "expected": "5e09352fdc1b2e75e7ef39df00a82ca7368c4fc1448ac4d13bbe211707b29ff3",
+        "name": "random/data-002.bin SHA-256",
+        "passed": true
+      },
+      {
+        "actual": 31,
+        "expected": 31,
+        "name": "records/control.txt bytes",
+        "passed": true
+      },
+      {
+        "actual": "806fdcb61167d84dc798486021d3440d24ae8960e4d3a95d2b680ec0a8300572",
+        "expected": "806fdcb61167d84dc798486021d3440d24ae8960e4d3a95d2b680ec0a8300572",
+        "name": "records/control.txt SHA-256",
+        "passed": true
+      },
+      {
+        "actual": 4096,
+        "expected": 4096,
+        "name": "records/data-000.bin bytes",
+        "passed": true
+      },
+      {
+        "actual": "498024ff8ab34f2368a8aa06eb68825f6f03a35c4708a47eee4aa191773ca42b",
+        "expected": "498024ff8ab34f2368a8aa06eb68825f6f03a35c4708a47eee4aa191773ca42b",
+        "name": "records/data-000.bin SHA-256",
+        "passed": true
+      },
+      {
+        "actual": 415330,
+        "expected": 415330,
+        "name": "records/data-001.bin bytes",
+        "passed": true
+      },
+      {
+        "actual": "879134e0c8517798b37fe4647d5791bcb40e8cadf21e9f0e00b47b2d1a3e7317",
+        "expected": "879134e0c8517798b37fe4647d5791bcb40e8cadf21e9f0e00b47b2d1a3e7317",
+        "name": "records/data-001.bin SHA-256",
+        "passed": true
+      },
+      {
+        "actual": 27,
+        "expected": 27,
+        "name": "records/incident-marker.txt bytes",
+        "passed": true
+      },
+      {
+        "actual": "2885f683d967b6656e7b715f1f4cc0ae484c407946c366dab7617bd08f31048d",
+        "expected": "2885f683d967b6656e7b715f1f4cc0ae484c407946c366dab7617bd08f31048d",
+        "name": "records/incident-marker.txt SHA-256",
+        "passed": true
+      },
+      {
+        "actual": 4096,
+        "expected": 4096,
+        "name": "repeat/data-000.bin bytes",
+        "passed": true
+      },
+      {
+        "actual": "9f2f292e40384f856a49fabc1e5e306072cb88b063756312589e624c4b3f8cc4",
+        "expected": "9f2f292e40384f856a49fabc1e5e306072cb88b063756312589e624c4b3f8cc4",
+        "name": "repeat/data-000.bin SHA-256",
+        "passed": true
+      },
+      {
+        "actual": 1048576,
+        "expected": 1048576,
+        "name": "repeat/data-001.bin bytes",
+        "passed": true
+      },
+      {
+        "actual": "d82d3ee24b55e16e529e61c4aed0dfd75cdb24dcd0b37f21786900b552bb4b99",
+        "expected": "d82d3ee24b55e16e529e61c4aed0dfd75cdb24dcd0b37f21786900b552bb4b99",
+        "name": "repeat/data-001.bin SHA-256",
+        "passed": true
+      },
+      {
+        "actual": 205601,
+        "expected": 205601,
+        "name": "repeat/data-002.bin bytes",
+        "passed": true
+      },
+      {
+        "actual": "14c627b972414d8f5f6ba7ac230b755e1e8a12eb96b1c3901ae51a6a42e91089",
+        "expected": "14c627b972414d8f5f6ba7ac230b755e1e8a12eb96b1c3901ae51a6a42e91089",
+        "name": "repeat/data-002.bin SHA-256",
+        "passed": true
+      },
+      {
+        "actual": true,
+        "expected": true,
+        "name": "Source seal unchanged",
+        "passed": true
+      }
+    ],
+    "elapsed_s": 6.937,
+    "finished_at": "2026-12-05T16:18:32.250855Z",
+    "fixture": "linux",
+    "fixture_version": 1,
+    "id": "ff07afcb-6b69-4575-b765-ce070801b128",
+    "materialization_source": "Sealed synthetic fixture mirror",
+    "modeled_completion_s": 22,
+    "modeled_data_loss_s": 300,
+    "phases_s": {
+      "backup_proof": 6.703,
+      "inject_fault": 0.015,
+      "materialize": 0.016,
+      "validate": 0.203
+    },
+    "point_id": "FX-LINUX-P1",
+    "run_id": "e5e1182e-97ee-403e-b26b-7c220313f432",
+    "started_at": "2026-12-05T16:18:25.297028Z",
+    "status": "PASSED",
+    "target_id": "FX-VAULT",
+    "workload_id": "FX-LINUX"
+  }
+}

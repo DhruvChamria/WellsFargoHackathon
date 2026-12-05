@@ -1,0 +1,19 @@
+{
+  "chromium_version": "158.0.8127.108",
+  "localhost_http": 200,
+  "initial_scenario": "FX-DELETION",
+  "keyboard_submission": true,
+  "focus_transferred": true,
+  "report_download": true,
+  "evidence_after_reload": true,
+  "mobile_390px_without_whole_page_overflow": true,
+  "non_local_requests": 0,
+  "page_errors": 0,
+  "capacity_baseline": "BLOCKED",
+  "capacity_changed": "MET",
+  "identity_replay": true,
+  "separate_host_shortfall": true,
+  "partial_coverage_comparison": true,
+  "measured_file_checks": 29,
+  "measured_database_checks": 11
+}

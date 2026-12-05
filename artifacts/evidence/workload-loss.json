@@ -1,0 +1,520 @@
+{
+  "complete": {
+    "id": "05e77328-861b-4639-ac3a-7e6e44be155f",
+    "catalog_version": "0a1515ee81f0e0b746ade1a48dc21c3adf44d4dfd928121c900ce1f41efd5e1a",
+    "model_version": "recovery-model-1",
+    "scenario_id": "FX-KUBE-LOSS",
+    "scenario_name": "Kubernetes workload loss",
+    "incident_time": "2026-11-25T12:00:00Z",
+    "created_at": "2026-12-05T16:18:38.980289Z",
+    "effective_inputs": {
+      "request": {
+        "scenario_id": "FX-KUBE-LOSS",
+        "dataset_id": "organizer",
+        "workload_ids": [
+          "FX-KUBE",
+          "FX-LINUX"
+        ],
+        "overrides": {
+          "workloads": {},
+          "targets": {},
+          "points": {}
+        },
+        "chain_assumption": "assumed_complete"
+      },
+      "requested": [
+        "FX-KUBE",
+        "FX-LINUX"
+      ],
+      "affected": [
+        "FX-KUBE",
+        "FX-LINUX"
+      ],
+      "unavailable": [],
+      "targets": {
+        "TGT001": {
+          "available_bytes": 28000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 1000,
+          "slots": 5,
+          "network_available": true,
+          "credential_available": true
+        },
+        "TGT002": {
+          "available_bytes": 60000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 500,
+          "slots": 3,
+          "network_available": true,
+          "credential_available": true
+        },
+        "TGT003": {
+          "available_bytes": 100000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 800,
+          "slots": 4,
+          "network_available": true,
+          "credential_available": true
+        },
+        "TGT004": {
+          "available_bytes": 60000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 300,
+          "slots": 2,
+          "network_available": true,
+          "credential_available": true
+        },
+        "FX-BACKUP": {
+          "available_bytes": 1000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 100,
+          "slots": 2,
+          "network_available": true,
+          "credential_available": true
+        },
+        "FX-VAULT": {
+          "available_bytes": 1000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 100,
+          "slots": 2,
+          "network_available": true,
+          "credential_available": true
+        }
+      },
+      "unavailable_targets": [],
+      "unavailable_regions": [],
+      "required_target_type": "Fixture Vault",
+      "compromise_time": null
+    },
+    "aggregate_status": "MET",
+    "warnings": [
+      "Catalog estimates use modeled staging compatibility and runbook checks.",
+      "Archive incremental ancestry is unverified. chain_assumption=\"assumed_complete\": points are treated as self-contained unless rejected on other grounds (flagged chain_assumed).",
+      "Fixture snapshots are explicitly complete regardless of chain_assumption.",
+      "Security-first selection: among eligible points, verified/clean evidence is preferred over recency; a point kept only because unknown evidence was not mandatory here is flagged evidence_conditional.",
+      "One exclusive transfer lane per endpoint. RTO upper sensitivity is 125% of nominal.",
+      "Time model constants (not derived from any paper or the organiser data): retrieval 10 s, validation 10 s, processing 100 MB/s."
+    ],
+    "workloads": [
+      {
+        "workload_id": "FX-LINUX",
+        "name": "Document server",
+        "status": "MET",
+        "rpo_goal_s": 900,
+        "rto_goal_s": 300,
+        "rpo_status": "MET",
+        "rto_status": "MET",
+        "loss_s": 300,
+        "completion_s": 22,
+        "upper_completion_s": 28,
+        "point_id": "FX-LINUX-P1",
+        "point_time": "2026-11-25T11:55:00Z",
+        "source_id": "FX-BACKUP",
+        "target_id": "FX-VAULT",
+        "start_s": 0,
+        "phases": {
+          "dependency_wait": 0,
+          "queue": 0,
+          "retrieval": 10,
+          "transfer": 1,
+          "processing": 1,
+          "validation": 10
+        },
+        "recovered_bytes": 4194304,
+        "transfer_bytes": 4194304,
+        "bandwidth_mbps": 100,
+        "wave": 1,
+        "concurrent_jobs": 1,
+        "target_reserved_bytes": 4194304,
+        "bottleneck": "retrieval",
+        "fixture": "linux",
+        "fixture_version": 1,
+        "exercise_eligible": true,
+        "chain_assumed": false,
+        "evidence_conditional": false,
+        "reasons": [],
+        "actions": [],
+        "decisions": [
+          {
+            "point_id": "FX-LINUX-P2",
+            "created": "2026-11-25T11:59:00Z",
+            "source_id": "FX-BACKUP",
+            "stored_bytes": 4194304,
+            "reasons": [
+              "INTEGRITY_FAILED"
+            ],
+            "targets": [
+              {
+                "target_id": "FX-VAULT",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "FX-LINUX-P1",
+            "created": "2026-11-25T11:55:00Z",
+            "source_id": "FX-BACKUP",
+            "stored_bytes": 4194304,
+            "reasons": [],
+            "targets": [
+              {
+                "target_id": "FX-VAULT",
+                "reasons": []
+              }
+            ]
+          }
+        ],
+        "decision_count": 2,
+        "failed_jobs": [],
+        "impact": null,
+        "host_shortfalls": []
+      },
+      {
+        "workload_id": "FX-KUBE",
+        "name": "Kubernetes inventory service",
+        "status": "MET",
+        "rpo_goal_s": 900,
+        "rto_goal_s": 300,
+        "rpo_status": "MET",
+        "rto_status": "MET",
+        "loss_s": 180,
+        "completion_s": 44,
+        "upper_completion_s": 55,
+        "point_id": "FX-KUBE-P2",
+        "point_time": "2026-11-25T11:57:00Z",
+        "source_id": "FX-BACKUP",
+        "target_id": "FX-VAULT",
+        "start_s": 22,
+        "phases": {
+          "dependency_wait": 22,
+          "queue": 0,
+          "retrieval": 10,
+          "transfer": 1,
+          "processing": 1,
+          "validation": 10
+        },
+        "recovered_bytes": 4096,
+        "transfer_bytes": 4096,
+        "bandwidth_mbps": 100,
+        "wave": 2,
+        "concurrent_jobs": 1,
+        "target_reserved_bytes": 4198400,
+        "bottleneck": "dependency_wait",
+        "fixture": "kubernetes",
+        "fixture_version": 2,
+        "exercise_eligible": true,
+        "chain_assumed": false,
+        "evidence_conditional": false,
+        "reasons": [],
+        "actions": [],
+        "decisions": [
+          {
+            "point_id": "FX-KUBE-P2",
+            "created": "2026-11-25T11:57:00Z",
+            "source_id": "FX-BACKUP",
+            "stored_bytes": 4096,
+            "reasons": [],
+            "targets": [
+              {
+                "target_id": "FX-VAULT",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "FX-KUBE-P1",
+            "created": "2026-11-25T11:46:00Z",
+            "source_id": "FX-BACKUP",
+            "stored_bytes": 4096,
+            "reasons": [],
+            "targets": [
+              {
+                "target_id": "FX-VAULT",
+                "reasons": []
+              }
+            ]
+          }
+        ],
+        "decision_count": 2,
+        "failed_jobs": [],
+        "impact": null,
+        "host_shortfalls": []
+      }
+    ],
+    "schedule": [
+      "FX-LINUX",
+      "FX-KUBE"
+    ],
+    "duration_bounds": {
+      "nominal_s": 44,
+      "upper_s": 55
+    },
+    "coverage": {
+      "scheduled": 2,
+      "blocked": 0,
+      "total": 2,
+      "blocked_workload_ids": []
+    },
+    "actions": [],
+    "dataset": {
+      "id": "organizer",
+      "label": "Organizer archive",
+      "archive_sha256": "29e33b48893c8b93d575dcf73a4235de9f6717543a5cb0bfd5eafe031c5a1b04",
+      "seed": null
+    }
+  },
+  "partial": {
+    "id": "ffe93c21-e37c-4a56-a4a1-a7cfef256ccc",
+    "catalog_version": "0a1515ee81f0e0b746ade1a48dc21c3adf44d4dfd928121c900ce1f41efd5e1a",
+    "model_version": "recovery-model-1",
+    "scenario_id": "FX-KUBE-LOSS",
+    "scenario_name": "Kubernetes workload loss",
+    "incident_time": "2026-11-25T12:00:00Z",
+    "created_at": "2026-12-05T16:18:39.015315Z",
+    "effective_inputs": {
+      "request": {
+        "scenario_id": "FX-KUBE-LOSS",
+        "dataset_id": "organizer",
+        "workload_ids": [
+          "FX-KUBE",
+          "FX-LINUX"
+        ],
+        "overrides": {
+          "workloads": {
+            "FX-KUBE": {
+              "rpo_minutes": null,
+              "rto_minutes": null,
+              "priority": null,
+              "availability": "unavailable"
+            }
+          },
+          "targets": {},
+          "points": {}
+        },
+        "chain_assumption": "assumed_complete"
+      },
+      "requested": [
+        "FX-KUBE",
+        "FX-LINUX"
+      ],
+      "affected": [
+        "FX-KUBE",
+        "FX-LINUX"
+      ],
+      "unavailable": [
+        "FX-KUBE"
+      ],
+      "targets": {
+        "TGT001": {
+          "available_bytes": 28000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 1000,
+          "slots": 5,
+          "network_available": true,
+          "credential_available": true
+        },
+        "TGT002": {
+          "available_bytes": 60000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 500,
+          "slots": 3,
+          "network_available": true,
+          "credential_available": true
+        },
+        "TGT003": {
+          "available_bytes": 100000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 800,
+          "slots": 4,
+          "network_available": true,
+          "credential_available": true
+        },
+        "TGT004": {
+          "available_bytes": 60000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 300,
+          "slots": 2,
+          "network_available": true,
+          "credential_available": true
+        },
+        "FX-BACKUP": {
+          "available_bytes": 1000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 100,
+          "slots": 2,
+          "network_available": true,
+          "credential_available": true
+        },
+        "FX-VAULT": {
+          "available_bytes": 1000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 100,
+          "slots": 2,
+          "network_available": true,
+          "credential_available": true
+        }
+      },
+      "unavailable_targets": [],
+      "unavailable_regions": [],
+      "required_target_type": "Fixture Vault",
+      "compromise_time": null
+    },
+    "aggregate_status": "BLOCKED",
+    "warnings": [
+      "Catalog estimates use modeled staging compatibility and runbook checks.",
+      "Archive incremental ancestry is unverified. chain_assumption=\"assumed_complete\": points are treated as self-contained unless rejected on other grounds (flagged chain_assumed).",
+      "Fixture snapshots are explicitly complete regardless of chain_assumption.",
+      "Security-first selection: among eligible points, verified/clean evidence is preferred over recency; a point kept only because unknown evidence was not mandatory here is flagged evidence_conditional.",
+      "One exclusive transfer lane per endpoint. RTO upper sensitivity is 125% of nominal.",
+      "Time model constants (not derived from any paper or the organiser data): retrieval 10 s, validation 10 s, processing 100 MB/s."
+    ],
+    "workloads": [
+      {
+        "workload_id": "FX-LINUX",
+        "name": "Document server",
+        "status": "MET",
+        "rpo_goal_s": 900,
+        "rto_goal_s": 300,
+        "rpo_status": "MET",
+        "rto_status": "MET",
+        "loss_s": 300,
+        "completion_s": 22,
+        "upper_completion_s": 28,
+        "point_id": "FX-LINUX-P1",
+        "point_time": "2026-11-25T11:55:00Z",
+        "source_id": "FX-BACKUP",
+        "target_id": "FX-VAULT",
+        "start_s": 0,
+        "phases": {
+          "dependency_wait": 0,
+          "queue": 0,
+          "retrieval": 10,
+          "transfer": 1,
+          "processing": 1,
+          "validation": 10
+        },
+        "recovered_bytes": 4194304,
+        "transfer_bytes": 4194304,
+        "bandwidth_mbps": 100,
+        "wave": 1,
+        "concurrent_jobs": 1,
+        "target_reserved_bytes": 4194304,
+        "bottleneck": "retrieval",
+        "fixture": "linux",
+        "fixture_version": 1,
+        "exercise_eligible": true,
+        "chain_assumed": false,
+        "evidence_conditional": false,
+        "reasons": [],
+        "actions": [],
+        "decisions": [
+          {
+            "point_id": "FX-LINUX-P2",
+            "created": "2026-11-25T11:59:00Z",
+            "source_id": "FX-BACKUP",
+            "stored_bytes": 4194304,
+            "reasons": [
+              "INTEGRITY_FAILED"
+            ],
+            "targets": [
+              {
+                "target_id": "FX-VAULT",
+                "reasons": []
+              }
+            ]
+          },
+          {
+            "point_id": "FX-LINUX-P1",
+            "created": "2026-11-25T11:55:00Z",
+            "source_id": "FX-BACKUP",
+            "stored_bytes": 4194304,
+            "reasons": [],
+            "targets": [
+              {
+                "target_id": "FX-VAULT",
+                "reasons": []
+              }
+            ]
+          }
+        ],
+        "decision_count": 2,
+        "failed_jobs": [],
+        "impact": null,
+        "host_shortfalls": []
+      },
+      {
+        "workload_id": "FX-KUBE",
+        "name": "Kubernetes inventory service",
+        "status": "BLOCKED",
+        "rpo_goal_s": 900,
+        "rto_goal_s": 300,
+        "rpo_status": null,
+        "rto_status": null,
+        "loss_s": null,
+        "completion_s": null,
+        "upper_completion_s": null,
+        "point_id": null,
+        "point_time": null,
+        "source_id": null,
+        "target_id": null,
+        "start_s": null,
+        "phases": null,
+        "recovered_bytes": 0,
+        "transfer_bytes": 0,
+        "bandwidth_mbps": null,
+        "wave": 0,
+        "concurrent_jobs": 0,
+        "target_reserved_bytes": 0,
+        "bottleneck": null,
+        "fixture": "kubernetes",
+        "fixture_version": null,
+        "exercise_eligible": false,
+        "chain_assumed": false,
+        "evidence_conditional": false,
+        "reasons": [
+          "WORKLOAD_UNAVAILABLE"
+        ],
+        "actions": [
+          "Resolve the workload availability constraint with its owner."
+        ],
+        "decisions": [],
+        "decision_count": 0,
+        "failed_jobs": [],
+        "impact": {
+          "owner_role": "Platform operations",
+          "rto_overrun_s": null,
+          "sensitivity_overrun_s": null,
+          "blocked_in_run": [],
+          "potential_downstream": [],
+          "customer_journey": null,
+          "next_action": "Resolve the workload availability constraint with its owner."
+        },
+        "host_shortfalls": []
+      }
+    ],
+    "schedule": [
+      "FX-LINUX"
+    ],
+    "duration_bounds": {
+      "nominal_s": 22,
+      "upper_s": 28
+    },
+    "coverage": {
+      "scheduled": 1,
+      "blocked": 1,
+      "total": 2,
+      "blocked_workload_ids": [
+        "FX-KUBE"
+      ]
+    },
+    "actions": [
+      "Resolve the workload availability constraint with its owner."
+    ],
+    "dataset": {
+      "id": "organizer",
+      "label": "Organizer archive",
+      "archive_sha256": "29e33b48893c8b93d575dcf73a4235de9f6717543a5cb0bfd5eafe031c5a1b04",
+      "seed": null
+    }
+  }
+}

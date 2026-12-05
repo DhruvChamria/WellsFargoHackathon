@@ -1,0 +1,44 @@
+[
+  {
+    "product": "restic",
+    "snapshot_id": "38ca7ee6da65928803b1e2e7b16fd62f5537be61523fdca1868cff0d8446d630",
+    "reused": false,
+    "tier": "Silver",
+    "fixture": "linux",
+    "fixture_version": 1,
+    "manifest_sha256": "417bf0c7f395ddadd384788925469523b6e7ba09a54127ce964406b7bf280133",
+    "logical_time": "2026-11-25T11:55:00Z",
+    "checked_at": "2026-12-05T16:14:22.023082Z",
+    "repository_check": "PASSED",
+    "elapsed_s": 5.188,
+    "operation": "on-demand backup"
+  },
+  {
+    "product": "restic",
+    "snapshot_id": "55b34402c8538934b5e8243e70c629c9c4e9794b8260ec0244a2c33c469e4c54",
+    "reused": false,
+    "tier": "Gold",
+    "fixture": "database",
+    "fixture_version": 1,
+    "manifest_sha256": "25340ffc2bed4cb0418c8eb507fed6729a8bc98c7569b67e7b9d9336a108a49f",
+    "logical_time": "2026-11-25T11:54:00Z",
+    "checked_at": "2026-12-05T16:14:25.309942Z",
+    "repository_check": "PASSED",
+    "elapsed_s": 2.891,
+    "operation": "on-demand backup"
+  },
+  {
+    "product": "restic",
+    "snapshot_id": "115cfc3f04782b720a588c02ccac3060a522f1ab0a992c65bdf6f62355cc601d",
+    "reused": false,
+    "tier": "Gold",
+    "fixture": "kubernetes",
+    "fixture_version": 1,
+    "manifest_sha256": "5294d020e307edaa85cf4350f4ac5aad994d229a800000531b264e94a553ce87",
+    "logical_time": "2026-11-25T11:46:00Z",
+    "checked_at": "2026-12-05T16:14:28.512234Z",
+    "repository_check": "PASSED",
+    "elapsed_s": 2.891,
+    "operation": "on-demand backup"
+  }
+]

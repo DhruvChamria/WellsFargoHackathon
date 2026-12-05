@@ -1,0 +1,1120 @@
+{
+  "baseline": {
+    "id": "3c35e0c0-f95c-4944-8e57-8dbc563be232",
+    "catalog_version": "dbd22d0cc4467087349a1427538382f69c1457cc9493ecb95a2240376de53fb7",
+    "model_version": "recovery-model-1",
+    "scenario_id": "SCN002",
+    "scenario_name": "Primary Data Center Failure",
+    "incident_time": "2026-11-25T18:03:40Z",
+    "created_at": "2026-12-05T16:18:38.552882Z",
+    "effective_inputs": {
+      "request": {
+        "scenario_id": "SCN002",
+        "dataset_id": "replay_baseline",
+        "workload_ids": [
+          "WL009"
+        ],
+        "overrides": {
+          "workloads": {},
+          "targets": {},
+          "points": {}
+        },
+        "chain_assumption": "assumed_complete"
+      },
+      "requested": [
+        "WL009"
+      ],
+      "affected": [
+        "WL001",
+        "WL002",
+        "WL003",
+        "WL004",
+        "WL005",
+        "WL008",
+        "WL009",
+        "WL020"
+      ],
+      "unavailable": [
+        "WL011",
+        "WL013",
+        "WL015",
+        "WL018"
+      ],
+      "targets": {
+        "TGT001": {
+          "available_bytes": 28000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 1000,
+          "slots": 5,
+          "network_available": true,
+          "credential_available": true
+        },
+        "TGT002": {
+          "available_bytes": 60000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 500,
+          "slots": 3,
+          "network_available": true,
+          "credential_available": true
+        },
+        "TGT003": {
+          "available_bytes": 100000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 800,
+          "slots": 4,
+          "network_available": true,
+          "credential_available": true
+        },
+        "TGT004": {
+          "available_bytes": 60000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 300,
+          "slots": 2,
+          "network_available": true,
+          "credential_available": true
+        },
+        "FX-BACKUP": {
+          "available_bytes": 1000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 100,
+          "slots": 2,
+          "network_available": true,
+          "credential_available": true
+        },
+        "FX-VAULT": {
+          "available_bytes": 1000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 100,
+          "slots": 2,
+          "network_available": true,
+          "credential_available": true
+        }
+      },
+      "unavailable_targets": [],
+      "unavailable_regions": [
+        "India"
+      ],
+      "required_target_type": "DR Storage",
+      "compromise_time": null
+    },
+    "aggregate_status": "AT_RISK",
+    "warnings": [
+      "Catalog estimates use modeled staging compatibility and runbook checks.",
+      "Archive incremental ancestry is unverified. chain_assumption=\"assumed_complete\": points are treated as self-contained unless rejected on other grounds (flagged chain_assumed).",
+      "Fixture snapshots are explicitly complete regardless of chain_assumption.",
+      "Security-first selection: among eligible points, verified/clean evidence is preferred over recency; a point kept only because unknown evidence was not mandatory here is flagged evidence_conditional.",
+      "One exclusive transfer lane per endpoint. RTO upper sensitivity is 125% of nominal.",
+      "Time model constants (not derived from any paper or the organiser data): retrieval 10 s, validation 10 s, processing 100 MB/s."
+    ],
+    "workloads": [
+      {
+        "workload_id": "WL009",
+        "name": "Identity Services",
+        "status": "AT_RISK",
+        "rpo_goal_s": 900,
+        "rto_goal_s": 3600,
+        "rpo_status": "MET",
+        "rto_status": "AT_RISK",
+        "loss_s": 420,
+        "completion_s": 3020,
+        "upper_completion_s": 3775,
+        "point_id": "RP00733",
+        "point_time": "2026-11-25T17:56:40Z",
+        "source_id": "TGT003",
+        "target_id": "TGT003",
+        "start_s": 0,
+        "phases": {
+          "dependency_wait": 0,
+          "queue": 0,
+          "retrieval": 10,
+          "transfer": 1500,
+          "processing": 1500,
+          "validation": 10
+        },
+        "recovered_bytes": 150000000000,
+        "transfer_bytes": 150000000000,
+        "bandwidth_mbps": 800,
+        "wave": 1,
+        "concurrent_jobs": 1,
+        "target_reserved_bytes": 150000000000,
+        "bottleneck": "transfer",
+        "fixture": null,
+        "fixture_version": null,
+        "exercise_eligible": false,
+        "chain_assumed": true,
+        "evidence_conditional": false,
+        "reasons": [
+          "RTO_MARGIN"
+        ],
+        "actions": [
+          "Increase recovery headroom and validate the timing in a drill."
+        ],
+        "decisions": [
+          {
+            "point_id": "RP00733",
+            "created": "2026-11-25T17:56:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 6840000000,
+            "reasons": [],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": []
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH"
+                ]
+              }
+            ]
+          },
+          {
+            "point_id": "RP00735",
+            "created": "2026-11-25T17:38:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 18870000000,
+            "reasons": [],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": []
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH"
+                ]
+              }
+            ]
+          }
+        ],
+        "decision_count": 2,
+        "failed_jobs": [],
+        "impact": {
+          "owner_role": "Identity operations",
+          "rto_overrun_s": 0,
+          "sensitivity_overrun_s": 175,
+          "blocked_in_run": [],
+          "potential_downstream": [
+            "WL001",
+            "WL002",
+            "WL004",
+            "WL011",
+            "WL016",
+            "WL017",
+            "WL018",
+            "WL020"
+          ],
+          "customer_journey": "Mobile Banking sign-in and balance lookup (synthetic)",
+          "next_action": "Increase recovery headroom and validate the timing in a drill."
+        },
+        "host_shortfalls": []
+      }
+    ],
+    "schedule": [
+      "WL009"
+    ],
+    "duration_bounds": {
+      "nominal_s": 3020,
+      "upper_s": 3775
+    },
+    "coverage": {
+      "scheduled": 1,
+      "blocked": 0,
+      "total": 1,
+      "blocked_workload_ids": []
+    },
+    "actions": [
+      "Increase recovery headroom and validate the timing in a drill."
+    ],
+    "dataset": {
+      "id": "replay_baseline",
+      "label": "Identity replay · baseline",
+      "archive_sha256": "462c2e2f51632d9d48742b0ebb5fb527875992e107cc83a69f4015d6d4bdcb17",
+      "seed": 10
+    }
+  },
+  "fallback": {
+    "id": "d532033f-9e7e-4f11-a271-ecc09f5ed0ff",
+    "catalog_version": "f58bd7339b5e26dfb27283a3973a64f3b4e5da911e9a1c826127a2df54f7e839",
+    "model_version": "recovery-model-1",
+    "scenario_id": "SCN002",
+    "scenario_name": "Primary Data Center Failure",
+    "incident_time": "2026-11-25T18:03:40Z",
+    "created_at": "2026-12-05T16:18:38.728775Z",
+    "effective_inputs": {
+      "request": {
+        "scenario_id": "SCN002",
+        "dataset_id": "replay_integrity_failed",
+        "workload_ids": [
+          "WL009"
+        ],
+        "overrides": {
+          "workloads": {},
+          "targets": {},
+          "points": {}
+        },
+        "chain_assumption": "assumed_complete"
+      },
+      "requested": [
+        "WL009"
+      ],
+      "affected": [
+        "WL001",
+        "WL002",
+        "WL003",
+        "WL004",
+        "WL005",
+        "WL008",
+        "WL009",
+        "WL020"
+      ],
+      "unavailable": [
+        "WL011",
+        "WL013",
+        "WL015",
+        "WL018"
+      ],
+      "targets": {
+        "TGT001": {
+          "available_bytes": 28000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 1000,
+          "slots": 5,
+          "network_available": true,
+          "credential_available": true
+        },
+        "TGT002": {
+          "available_bytes": 60000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 500,
+          "slots": 3,
+          "network_available": true,
+          "credential_available": true
+        },
+        "TGT003": {
+          "available_bytes": 100000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 800,
+          "slots": 4,
+          "network_available": true,
+          "credential_available": true
+        },
+        "TGT004": {
+          "available_bytes": 60000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 300,
+          "slots": 2,
+          "network_available": true,
+          "credential_available": true
+        },
+        "FX-BACKUP": {
+          "available_bytes": 1000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 100,
+          "slots": 2,
+          "network_available": true,
+          "credential_available": true
+        },
+        "FX-VAULT": {
+          "available_bytes": 1000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 100,
+          "slots": 2,
+          "network_available": true,
+          "credential_available": true
+        }
+      },
+      "unavailable_targets": [],
+      "unavailable_regions": [
+        "India"
+      ],
+      "required_target_type": "DR Storage",
+      "compromise_time": null
+    },
+    "aggregate_status": "FAILED",
+    "warnings": [
+      "Catalog estimates use modeled staging compatibility and runbook checks.",
+      "Archive incremental ancestry is unverified. chain_assumption=\"assumed_complete\": points are treated as self-contained unless rejected on other grounds (flagged chain_assumed).",
+      "Fixture snapshots are explicitly complete regardless of chain_assumption.",
+      "Security-first selection: among eligible points, verified/clean evidence is preferred over recency; a point kept only because unknown evidence was not mandatory here is flagged evidence_conditional.",
+      "One exclusive transfer lane per endpoint. RTO upper sensitivity is 125% of nominal.",
+      "Time model constants (not derived from any paper or the organiser data): retrieval 10 s, validation 10 s, processing 100 MB/s."
+    ],
+    "workloads": [
+      {
+        "workload_id": "WL009",
+        "name": "Identity Services",
+        "status": "FAILED",
+        "rpo_goal_s": 900,
+        "rto_goal_s": 3600,
+        "rpo_status": "FAILED",
+        "rto_status": "AT_RISK",
+        "loss_s": 1500,
+        "completion_s": 3020,
+        "upper_completion_s": 3775,
+        "point_id": "RP00735",
+        "point_time": "2026-11-25T17:38:40Z",
+        "source_id": "TGT003",
+        "target_id": "TGT003",
+        "start_s": 0,
+        "phases": {
+          "dependency_wait": 0,
+          "queue": 0,
+          "retrieval": 10,
+          "transfer": 1500,
+          "processing": 1500,
+          "validation": 10
+        },
+        "recovered_bytes": 150000000000,
+        "transfer_bytes": 150000000000,
+        "bandwidth_mbps": 800,
+        "wave": 1,
+        "concurrent_jobs": 1,
+        "target_reserved_bytes": 150000000000,
+        "bottleneck": "transfer",
+        "fixture": null,
+        "fixture_version": null,
+        "exercise_eligible": false,
+        "chain_assumed": true,
+        "evidence_conditional": false,
+        "reasons": [
+          "RPO_EXCEEDED",
+          "RTO_MARGIN"
+        ],
+        "actions": [
+          "Improve backup frequency or select a newer approved copy.",
+          "Increase recovery headroom and validate the timing in a drill."
+        ],
+        "decisions": [
+          {
+            "point_id": "RP00733",
+            "created": "2026-11-25T17:56:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 6840000000,
+            "reasons": [
+              "INTEGRITY_FAILED"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": []
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH"
+                ]
+              }
+            ]
+          },
+          {
+            "point_id": "RP00735",
+            "created": "2026-11-25T17:38:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 18870000000,
+            "reasons": [],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": []
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH"
+                ]
+              }
+            ]
+          }
+        ],
+        "decision_count": 2,
+        "failed_jobs": [],
+        "impact": {
+          "owner_role": "Identity operations",
+          "rto_overrun_s": 0,
+          "sensitivity_overrun_s": 175,
+          "blocked_in_run": [],
+          "potential_downstream": [
+            "WL001",
+            "WL002",
+            "WL004",
+            "WL011",
+            "WL016",
+            "WL017",
+            "WL018",
+            "WL020"
+          ],
+          "customer_journey": "Mobile Banking sign-in and balance lookup (synthetic)",
+          "next_action": "Improve backup frequency or select a newer approved copy."
+        },
+        "host_shortfalls": []
+      }
+    ],
+    "schedule": [
+      "WL009"
+    ],
+    "duration_bounds": {
+      "nominal_s": 3020,
+      "upper_s": 3775
+    },
+    "coverage": {
+      "scheduled": 1,
+      "blocked": 0,
+      "total": 1,
+      "blocked_workload_ids": []
+    },
+    "actions": [
+      "Improve backup frequency or select a newer approved copy.",
+      "Increase recovery headroom and validate the timing in a drill."
+    ],
+    "dataset": {
+      "id": "replay_integrity_failed",
+      "label": "Identity replay · latest point failed integrity",
+      "archive_sha256": "9428a1e11f6a614495b1814f6d4c3b5ae59d87071755e827bde34b9241a02fbe",
+      "seed": 10
+    }
+  },
+  "shortage": {
+    "id": "8e14b664-d350-417d-84eb-091fab856f29",
+    "catalog_version": "f58bd7339b5e26dfb27283a3973a64f3b4e5da911e9a1c826127a2df54f7e839",
+    "model_version": "recovery-model-1",
+    "scenario_id": "SCN002",
+    "scenario_name": "Primary Data Center Failure",
+    "incident_time": "2026-11-25T18:03:40Z",
+    "created_at": "2026-12-05T16:18:38.806986Z",
+    "effective_inputs": {
+      "request": {
+        "scenario_id": "SCN002",
+        "dataset_id": "replay_integrity_failed",
+        "workload_ids": [
+          "WL009"
+        ],
+        "overrides": {
+          "workloads": {},
+          "targets": {
+            "TGT003": {
+              "available_gb": null,
+              "host_available_gb": 100,
+              "bandwidth_mbps": null,
+              "slots": null,
+              "network_available": null,
+              "credential_available": null
+            }
+          },
+          "points": {}
+        },
+        "chain_assumption": "assumed_complete"
+      },
+      "requested": [
+        "WL009"
+      ],
+      "affected": [
+        "WL001",
+        "WL002",
+        "WL003",
+        "WL004",
+        "WL005",
+        "WL008",
+        "WL009",
+        "WL020"
+      ],
+      "unavailable": [
+        "WL011",
+        "WL013",
+        "WL015",
+        "WL018"
+      ],
+      "targets": {
+        "TGT001": {
+          "available_bytes": 28000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 1000,
+          "slots": 5,
+          "network_available": true,
+          "credential_available": true
+        },
+        "TGT002": {
+          "available_bytes": 60000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 500,
+          "slots": 3,
+          "network_available": true,
+          "credential_available": true
+        },
+        "TGT003": {
+          "available_bytes": 100000000000000,
+          "host_available_bytes": 100000000000,
+          "bandwidth_mbps": 800,
+          "slots": 4,
+          "network_available": true,
+          "credential_available": true
+        },
+        "TGT004": {
+          "available_bytes": 60000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 300,
+          "slots": 2,
+          "network_available": true,
+          "credential_available": true
+        },
+        "FX-BACKUP": {
+          "available_bytes": 1000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 100,
+          "slots": 2,
+          "network_available": true,
+          "credential_available": true
+        },
+        "FX-VAULT": {
+          "available_bytes": 1000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 100,
+          "slots": 2,
+          "network_available": true,
+          "credential_available": true
+        }
+      },
+      "unavailable_targets": [],
+      "unavailable_regions": [
+        "India"
+      ],
+      "required_target_type": "DR Storage",
+      "compromise_time": null
+    },
+    "aggregate_status": "BLOCKED",
+    "warnings": [
+      "Catalog estimates use modeled staging compatibility and runbook checks.",
+      "Archive incremental ancestry is unverified. chain_assumption=\"assumed_complete\": points are treated as self-contained unless rejected on other grounds (flagged chain_assumed).",
+      "Fixture snapshots are explicitly complete regardless of chain_assumption.",
+      "Security-first selection: among eligible points, verified/clean evidence is preferred over recency; a point kept only because unknown evidence was not mandatory here is flagged evidence_conditional.",
+      "One exclusive transfer lane per endpoint. RTO upper sensitivity is 125% of nominal.",
+      "Time model constants (not derived from any paper or the organiser data): retrieval 10 s, validation 10 s, processing 100 MB/s."
+    ],
+    "workloads": [
+      {
+        "workload_id": "WL009",
+        "name": "Identity Services",
+        "status": "BLOCKED",
+        "rpo_goal_s": 900,
+        "rto_goal_s": 3600,
+        "rpo_status": null,
+        "rto_status": null,
+        "loss_s": null,
+        "completion_s": null,
+        "upper_completion_s": null,
+        "point_id": null,
+        "point_time": null,
+        "source_id": null,
+        "target_id": null,
+        "start_s": null,
+        "phases": null,
+        "recovered_bytes": 0,
+        "transfer_bytes": 0,
+        "bandwidth_mbps": null,
+        "wave": 1,
+        "concurrent_jobs": 0,
+        "target_reserved_bytes": 0,
+        "bottleneck": null,
+        "fixture": null,
+        "fixture_version": null,
+        "exercise_eligible": false,
+        "chain_assumed": false,
+        "evidence_conditional": false,
+        "reasons": [
+          "SITE_OUTAGE",
+          "TYPE_MISMATCH",
+          "PLATFORM_MISMATCH",
+          "HOST_CAPACITY_SHORT"
+        ],
+        "actions": [
+          "Choose a destination outside the unavailable region or repository.",
+          "Provision the recovery location type required by the incident.",
+          "Provision a staging target for the workload platform.",
+          "Free or provision space on the destination host, then rerun.",
+          "TGT003: host needs 150.000 GB, 100.000 GB free"
+        ],
+        "decisions": [
+          {
+            "point_id": "RP00733",
+            "created": "2026-11-25T17:56:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 6840000000,
+            "reasons": [
+              "INTEGRITY_FAILED"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "HOST_CAPACITY_SHORT"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH"
+                ]
+              }
+            ]
+          },
+          {
+            "point_id": "RP00735",
+            "created": "2026-11-25T17:38:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 18870000000,
+            "reasons": [],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": [
+                  "HOST_CAPACITY_SHORT"
+                ]
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH"
+                ]
+              }
+            ]
+          }
+        ],
+        "decision_count": 2,
+        "failed_jobs": [],
+        "impact": {
+          "owner_role": "Identity operations",
+          "rto_overrun_s": null,
+          "sensitivity_overrun_s": null,
+          "blocked_in_run": [],
+          "potential_downstream": [
+            "WL001",
+            "WL002",
+            "WL004",
+            "WL011",
+            "WL016",
+            "WL017",
+            "WL018",
+            "WL020"
+          ],
+          "customer_journey": "Mobile Banking sign-in and balance lookup (synthetic)",
+          "next_action": "Free or provision space on the destination host, then rerun."
+        },
+        "host_shortfalls": [
+          {
+            "target_id": "TGT003",
+            "required_bytes": 150000000000,
+            "available_bytes": 100000000000,
+            "reserved_bytes": 0,
+            "shortfall_bytes": 50000000000
+          }
+        ]
+      }
+    ],
+    "schedule": [],
+    "duration_bounds": {
+      "nominal_s": null,
+      "upper_s": null
+    },
+    "coverage": {
+      "scheduled": 0,
+      "blocked": 1,
+      "total": 1,
+      "blocked_workload_ids": [
+        "WL009"
+      ]
+    },
+    "actions": [
+      "Choose a destination outside the unavailable region or repository.",
+      "Provision the recovery location type required by the incident.",
+      "Provision a staging target for the workload platform.",
+      "Free or provision space on the destination host, then rerun.",
+      "TGT003: host needs 150.000 GB, 100.000 GB free"
+    ],
+    "dataset": {
+      "id": "replay_integrity_failed",
+      "label": "Identity replay · latest point failed integrity",
+      "archive_sha256": "9428a1e11f6a614495b1814f6d4c3b5ae59d87071755e827bde34b9241a02fbe",
+      "seed": 10
+    }
+  },
+  "delayed": {
+    "id": "8dc93e52-2771-4625-b885-5b3ca0f635c9",
+    "catalog_version": "f58bd7339b5e26dfb27283a3973a64f3b4e5da911e9a1c826127a2df54f7e839",
+    "model_version": "recovery-model-1",
+    "scenario_id": "SCN002",
+    "scenario_name": "Primary Data Center Failure",
+    "incident_time": "2026-11-25T18:03:40Z",
+    "created_at": "2026-12-05T16:18:38.882221Z",
+    "effective_inputs": {
+      "request": {
+        "scenario_id": "SCN002",
+        "dataset_id": "replay_integrity_failed",
+        "workload_ids": [
+          "WL009"
+        ],
+        "overrides": {
+          "workloads": {},
+          "targets": {
+            "TGT003": {
+              "available_gb": null,
+              "host_available_gb": 150,
+              "bandwidth_mbps": 100,
+              "slots": null,
+              "network_available": null,
+              "credential_available": null
+            }
+          },
+          "points": {}
+        },
+        "chain_assumption": "assumed_complete"
+      },
+      "requested": [
+        "WL009"
+      ],
+      "affected": [
+        "WL001",
+        "WL002",
+        "WL003",
+        "WL004",
+        "WL005",
+        "WL008",
+        "WL009",
+        "WL020"
+      ],
+      "unavailable": [
+        "WL011",
+        "WL013",
+        "WL015",
+        "WL018"
+      ],
+      "targets": {
+        "TGT001": {
+          "available_bytes": 28000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 1000,
+          "slots": 5,
+          "network_available": true,
+          "credential_available": true
+        },
+        "TGT002": {
+          "available_bytes": 60000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 500,
+          "slots": 3,
+          "network_available": true,
+          "credential_available": true
+        },
+        "TGT003": {
+          "available_bytes": 100000000000000,
+          "host_available_bytes": 150000000000,
+          "bandwidth_mbps": 100,
+          "slots": 4,
+          "network_available": true,
+          "credential_available": true
+        },
+        "TGT004": {
+          "available_bytes": 60000000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 300,
+          "slots": 2,
+          "network_available": true,
+          "credential_available": true
+        },
+        "FX-BACKUP": {
+          "available_bytes": 1000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 100,
+          "slots": 2,
+          "network_available": true,
+          "credential_available": true
+        },
+        "FX-VAULT": {
+          "available_bytes": 1000000000,
+          "host_available_bytes": null,
+          "bandwidth_mbps": 100,
+          "slots": 2,
+          "network_available": true,
+          "credential_available": true
+        }
+      },
+      "unavailable_targets": [],
+      "unavailable_regions": [
+        "India"
+      ],
+      "required_target_type": "DR Storage",
+      "compromise_time": null
+    },
+    "aggregate_status": "FAILED",
+    "warnings": [
+      "Catalog estimates use modeled staging compatibility and runbook checks.",
+      "Archive incremental ancestry is unverified. chain_assumption=\"assumed_complete\": points are treated as self-contained unless rejected on other grounds (flagged chain_assumed).",
+      "Fixture snapshots are explicitly complete regardless of chain_assumption.",
+      "Security-first selection: among eligible points, verified/clean evidence is preferred over recency; a point kept only because unknown evidence was not mandatory here is flagged evidence_conditional.",
+      "One exclusive transfer lane per endpoint. RTO upper sensitivity is 125% of nominal.",
+      "Time model constants (not derived from any paper or the organiser data): retrieval 10 s, validation 10 s, processing 100 MB/s."
+    ],
+    "workloads": [
+      {
+        "workload_id": "WL009",
+        "name": "Identity Services",
+        "status": "FAILED",
+        "rpo_goal_s": 900,
+        "rto_goal_s": 3600,
+        "rpo_status": "FAILED",
+        "rto_status": "FAILED",
+        "loss_s": 1500,
+        "completion_s": 13520,
+        "upper_completion_s": 16900,
+        "point_id": "RP00735",
+        "point_time": "2026-11-25T17:38:40Z",
+        "source_id": "TGT003",
+        "target_id": "TGT003",
+        "start_s": 0,
+        "phases": {
+          "dependency_wait": 0,
+          "queue": 0,
+          "retrieval": 10,
+          "transfer": 12000,
+          "processing": 1500,
+          "validation": 10
+        },
+        "recovered_bytes": 150000000000,
+        "transfer_bytes": 150000000000,
+        "bandwidth_mbps": 100,
+        "wave": 1,
+        "concurrent_jobs": 1,
+        "target_reserved_bytes": 150000000000,
+        "bottleneck": "transfer",
+        "fixture": null,
+        "fixture_version": null,
+        "exercise_eligible": false,
+        "chain_assumed": true,
+        "evidence_conditional": false,
+        "reasons": [
+          "RPO_EXCEEDED",
+          "RTO_EXCEEDED"
+        ],
+        "actions": [
+          "Improve backup frequency or select a newer approved copy.",
+          "Add throughput or address the bottleneck in the schedule."
+        ],
+        "decisions": [
+          {
+            "point_id": "RP00733",
+            "created": "2026-11-25T17:56:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 6840000000,
+            "reasons": [
+              "INTEGRITY_FAILED"
+            ],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": []
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH"
+                ]
+              }
+            ]
+          },
+          {
+            "point_id": "RP00735",
+            "created": "2026-11-25T17:38:40Z",
+            "source_id": "TGT003",
+            "stored_bytes": 18870000000,
+            "reasons": [],
+            "targets": [
+              {
+                "target_id": "TGT001",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH"
+                ]
+              },
+              {
+                "target_id": "TGT002",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH",
+                  "PLATFORM_MISMATCH"
+                ]
+              },
+              {
+                "target_id": "TGT003",
+                "reasons": []
+              },
+              {
+                "target_id": "TGT004",
+                "reasons": [
+                  "SITE_OUTAGE",
+                  "TYPE_MISMATCH"
+                ]
+              }
+            ]
+          }
+        ],
+        "decision_count": 2,
+        "failed_jobs": [],
+        "impact": {
+          "owner_role": "Identity operations",
+          "rto_overrun_s": 9920,
+          "sensitivity_overrun_s": 13300,
+          "blocked_in_run": [],
+          "potential_downstream": [
+            "WL001",
+            "WL002",
+            "WL004",
+            "WL011",
+            "WL016",
+            "WL017",
+            "WL018",
+            "WL020"
+          ],
+          "customer_journey": "Mobile Banking sign-in and balance lookup (synthetic)",
+          "next_action": "Improve backup frequency or select a newer approved copy."
+        },
+        "host_shortfalls": []
+      }
+    ],
+    "schedule": [
+      "WL009"
+    ],
+    "duration_bounds": {
+      "nominal_s": 13520,
+      "upper_s": 16900
+    },
+    "coverage": {
+      "scheduled": 1,
+      "blocked": 0,
+      "total": 1,
+      "blocked_workload_ids": []
+    },
+    "actions": [
+      "Improve backup frequency or select a newer approved copy.",
+      "Add throughput or address the bottleneck in the schedule."
+    ],
+    "dataset": {
+      "id": "replay_integrity_failed",
+      "label": "Identity replay · latest point failed integrity",
+      "archive_sha256": "9428a1e11f6a614495b1814f6d4c3b5ae59d87071755e827bde34b9241a02fbe",
+      "seed": 10
+    }
+  }
+}
