@@ -266,4 +266,6 @@ def build_dataset(seed: int, profile: str) -> Dataset:
     scenarios = build_scenarios(rng, workloads, dependencies)
     dataset = Dataset(seed=seed, profile=profile, workloads=workloads, policies=policies, jobs=jobs,
                        points=points, dependencies=dependencies, targets=targets, scenarios=scenarios)
+    from .extensions import build_extensions
+    dataset.extensions = build_extensions(rng, dataset)
     return dataset
