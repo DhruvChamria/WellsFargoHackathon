@@ -1,19 +1,25 @@
-# HACKATHON-PLACEHOLDER: replace this whole file with your own Dockerfile.
-#
-# We build, test and run every repo automatically from a fresh clone, without internet access, before the
-# judges review the finalists. While this placeholder is here, your repo counts as having no Dockerfile.
-#
-# Your Dockerfile must:
-#   1. Start with FROM and a base image for your language (e.g. python:3.12-slim, node:20-slim,
-#      eclipse-temurin:21).
-#   2. COPY only files that are committed to this repo (e.g. code/requirements.txt, code/package.json and
-#      code/package-lock.json). A file that exists only on your laptop breaks the build.
-#   3. Install your test tool inside the image (e.g. pytest in requirements.txt, jest in devDependencies):
-#      we run your tests inside the image, with no internet.
-#   4. EXPOSE the port your app listens on, and start the app on 0.0.0.0 (not 127.0.0.1 or localhost).
-#   5. Start with only the example values in .env.example (never put real secrets in the image).
-# Good practice we look at: run as a non-root USER, add a HEALTHCHECK (e.g. a GET /health route), keep the
-# image small, keep a .dockerignore.
-#
-# Keep the file here at the repo root (or in code/). Check it any time:
-# Actions tab -> Submission self-check -> Run workflow.
+FROM restic/restic:0.17.3 AS restic
+
+FROM python:3.12-slim-bookworm
+WORKDIR /app
+ENV PYTHONPATH=/app/code/src \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    RR_STATE_DIR=/var/lib/recoverready \
+    RR_REQUIRE_RESTIC=1
+COPY --from=restic /usr/bin/restic /usr/local/bin/restic
+COPY code/requirements.txt code/constraints.txt /app/code/
+RUN restic version \
+    && python -m pip install --no-cache-dir -r /app/code/requirements.txt \
+    && python -m pip check \
+    && groupadd --gid 10001 recoverready \
+    && useradd --uid 10001 --gid 10001 --no-create-home --home-dir /var/lib/recoverready recoverready \
+    && install -d -m 700 -o 10001 -g 10001 /var/lib/recoverready
+COPY pytest.ini /app/pytest.ini
+COPY code /app/code
+COPY ["docs/Data and FAQs/data.zip", "/app/docs/Data and FAQs/data.zip"]
+USER 10001:10001
+EXPOSE 8080
+HEALTHCHECK --interval=20s --timeout=3s --start-period=10s \
+    CMD ["python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/health', timeout=2).close()"]
+CMD ["python", "-m", "uvicorn", "recoverready.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080"]
