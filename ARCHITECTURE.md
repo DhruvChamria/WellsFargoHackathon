@@ -33,19 +33,26 @@ One container: Python 3.12, FastAPI, a static HTML/CSS/JavaScript dashboard with
 | `store.py` | SQLite store for runs, per-point decisions and rehearsal evidence |
 | `fixtures.py`, `exercises.py`, `backup.py`, `protection.py`, `cli.py` | Seeded generator, rehearsals, restic wrapper, Gold and Silver protection windows |
 | `reports.py` | Management summary and engineering appendix |
+| `insights.py` | Explains a plan: drift, alternatives, residency, single blocker, failure-mode checklist, recovery measures |
+| `comparison.py` | Weaker-strategy baselines, minimum viable missions, what-would-help reruns |
+| `readiness.py` | Portfolio readiness between incidents and rehearsal age |
+| `drills.py` | Seeded in-memory exercises for failures the organiser data cannot express |
+| `integrations.py` | Read-only mock CMDB, backup platform, monitoring and tickets; ordered runbook |
+
+Every research idea, with its status and the reason for anything left out, is listed in [research coverage](artifacts/arch/RESEARCH_COVERAGE.md).
 
 ## 3. Modelled topology
 
 ![Sites, recovery targets and constraints](artifacts/arch/topology.svg)
 
-The organiser data has 20 workloads on 12 platforms, 1,683 backup jobs, 1,499 recovery points, 12 dependencies, 4 targets and 5 scenarios. The synthetic overlay adds four small fixture workloads, five scenarios (deletion, database corruption, Kubernetes loss, capacity shortage, ransomware) and an isolated model target, `FX-VAULT`.
+The organiser data has 20 workloads on 12 platforms, 1,683 backup jobs, 1,499 recovery points, 12 dependencies, 4 targets and 5 scenarios. The synthetic overlay adds four small fixture workloads, an isolated model target `FX-VAULT`, and ten scenarios: deletion, database corruption, Kubernetes loss, capacity shortage, ransomware and an unavailable component on fixtures; identity outage, key-service outage, an injected dependency cycle and large-scale concurrent recovery on the organiser workloads.
 
 ## 4. Decision pipeline
 
 1. **Request:** allowlisted dataset, scenario, optional workload subset, what-if overrides and chain setting.
 2. **Dependencies:** prerequisites that are affected or unavailable are included. A cycle member is reported with its path; dependents are blocked.
 3. **Trust gate, per recovery point.** Rejects: withdrawn; policy disabled; job not successful; dated after the incident; older than retention; failed integrity; suspicious scan; taken at or after a known compromise or corruption time; missing required immutability or isolation; unproven backup chain (strict mode); source unavailable. Unknown integrity or scan results are rejected when the scenario requires that evidence.
-4. **Target gate:** enabled, site, type, platform, isolation, network, credentials, repository space, host space, slots, bandwidth, validator, immutability. Space is counted cumulatively across the plan.
+4. **Target gate:** enabled, site, type, platform, isolation, network, credentials, DNS, host, compute, storage, image registry, repository space, host space, slots, bandwidth, validator, immutability. Space is counted cumulatively across the plan. When nothing qualifies, the candidate with the fewest conditions left to fix is reported first.
 5. **Selection, security first:** a verified and clean copy ranks ahead of a newer copy with unknown evidence; then the newest; then the earliest finish.
 6. **Time:** dependency wait + queue + retrieval + transfer + processing + validation. Transfer uses the full logical size at the lower of source and target bandwidth. Each endpoint carries one transfer at a time.
 7. **Verdict:** `MET`, `AT_RISK`, `FAILED` (an objective is missed) or `BLOCKED`. Unknown evidence caps a result at `AT_RISK`. A result within the objective but over it at 125% of the estimate is `AT_RISK`.
@@ -73,11 +80,17 @@ These are chosen for the simulation. They are not measurements and do not come f
 | `GET /health` | Readiness, store and restic availability |
 | `GET /api/v1/catalog`, `GET /api/v1/catalog/workloads/{id}/points` | Inventory |
 | `POST /api/v1/runs`, `GET /api/v1/runs/{id}` | Create and read a recovery plan |
+| `POST /api/v1/compare` | Strategies, missions and what-would-help for the same inputs |
+| `GET /api/v1/readiness` | Portfolio readiness |
+| `GET /api/v1/drills`, `POST /api/v1/drills/{name}` | Seeded failure exercises |
+| `GET /api/v1/runs/{id}/runbook` | Ordered steps and reintegration gates |
+| `GET /api/v1/audit/verify` | Check the evidence chain |
+| `GET /api/v1/mock/...` | Mock CMDB, backup platform, monitoring, tickets |
 | `GET /api/v1/runs/{id}/workloads/{workload_id}/decisions` | Every candidate point and destination with reasons (paginated) |
 | `GET /api/v1/runs/{id}/report` | HTML evidence report |
 | `POST /api/v1/exercises`, `GET /api/v1/exercises/{id}`, `.../evidence` | Run and read a rehearsal |
 
-What-if overrides: workload RPO, RTO, priority and availability; target repository space, host space, bandwidth, slots, network and credentials; withdrawal of a recovery point.
+What-if overrides: workload RPO, RTO, priority and availability; target capacity, bandwidth, slots, retrieval time, network, credentials and components; corruption, deletion and compromise times; key and third-party services; added dependency edges; business deadlines; withdrawal of a recovery point. Policy choices: selection, queue order, retention boundary, meaning of `isolated_copy`, working-space overhead.
 
 ## 6. Security and safe simulation
 
@@ -122,17 +135,15 @@ Most organiser results miss their objectives because affected workloads queue on
 
 | Area | Limitation |
 |---|---|
-| Failure reporting | For organiser scenarios, an unavailable target or a capacity shortage can be listed after unrelated reasons; network and credential loss at a source are reported identically |
-| Component checks | No DNS, host reachability, cluster or compute checks |
-| Corruption time | Cannot be entered by a user; for the organiser database scenario, withdraw affected points by hand |
-| Dependency cycles | Detected and unit-tested, but no scenario or input creates one |
-| Application recovery | Every recovery transfers the full workload; a pod restart with intact data, or process versus service state, is not modelled |
-| Impact | Missed objectives show timing and bottleneck, not business impact or delay to dependent applications |
-| Options | Only the selected plan is shown, with no ranked alternatives or policy toggle |
-| Data | The generator creates workload artifacts, not new datasets in the organiser schema |
-| Dashboard | Host free space can be set through the API only; rehearsal provenance is in the evidence file, not beside the result |
+| Restore | Nothing is restored from a backup; after-restore validation of organiser workloads is never run |
+| Components | DNS, host, compute, storage and registry states are inputs, not probes |
+| Links | One transfer at a time per endpoint; no fair sharing of bandwidth |
+| Copies | The data does not locate replicas; the vault-replica reading is an explicit assumption |
+| Exercises | The extra failure exercises run on in-memory synthetic data |
+| Data | The generator does not yet emit the extension files (copies, hosts, chains, transactions) |
+| Evidence | The audit chain detects changes but a database writer could rebuild it |
+| Access | No authentication; use on loopback only |
 | Compatibility | Retrying an old request with its original idempotency key can return 409 after the request format changes |
-| Store | Rehearsal records are updated as they progress; the store is not an append-only or tamper-evident log |
 
 Large generator profiles (`small`, 1 GB per version; `medium`, 20 GB per version, two versions) are command-line options with substantial disk needs. Tests and demonstrations use `tiny`.
 
@@ -148,4 +159,4 @@ docker build -t recoverready .
 docker run --rm --network=none recoverready python -m pytest -q
 ```
 
-The build needs network access for the base image and packages. Tests run without network: 62 passed at `d697094`.
+The build needs network access for the base image and packages. Tests run without network.

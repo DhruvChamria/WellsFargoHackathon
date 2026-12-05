@@ -2,6 +2,10 @@
 
 RecoverReady uses the incident time in the selected scenario as its clock. The organizer archive contains 20 workloads and policies, 1,683 jobs, 1,499 recovery points, 12 dependency edges, four recovery targets, and five incidents. Organizer jobs and recovery points are incremental. The supplied records lack full/log ancestry, so whole-workload materialization requires additional chain evidence. The planner shows this gap using `CHAIN_UNPROVEN`. The separately labeled fixture snapshots are complete versions.
 
+## Added analysis
+
+Point choice follows the gates below. The plan also reports, without changing that choice: alternatives and newer copies that need verification; the single fixable blocker with its forecast; missed backup intervals; residency; sequential and critical-path durations; recovery waves; a nine-item failure-mode checklist; and the five guardrails. Policy settings (selection, queue order, retention boundary, `isolated_copy` meaning, working-space overhead) do change the choice and are printed with each run. See [research coverage](../artifacts/arch/RESEARCH_COVERAGE.md).
+
 ## Eligibility and schedule
 
 The planner evaluates the backup job, active policy, cutoff, retention, integrity, clean scan, copy provenance, and source accessibility. Cyber scenarios require a pre-compromise point, an immutable isolated copy, and an immutable isolated target. Destination eligibility also considers route and credential availability, compatible platforms, capacity, validator, and available concurrency. A synthetic overlay supplies modeled platform compatibility and runbook validation assumptions. A replica flag alone supplies no destination-specific location.

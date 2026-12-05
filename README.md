@@ -28,6 +28,20 @@ The console opens in **Strict** mode. The archive supplies 1,499 incremental poi
 
 The other paths cover ransomware, accidental deletion, database corruption, Kubernetes workload loss and an unavailable component. The approved file and SQLite exercises record genuine local restic checks and verify materialized synthetic data independently. See the [technical note](docs/TECHNICAL-NOTE.md), [decision evidence](artifacts/evidence/) and [demo](artifacts/demo/DEMO.md).
 
+## What you can try
+
+| Question | Where |
+|---|---|
+| What does a careless planner get wrong? | Readiness tools, Compare strategies |
+| Which component is blocking, and what if it returns? | Scenario "Recovery component unavailable" |
+| What if the key service or identity is down? | The two outage scenarios |
+| Where are the dependency traps? | Scenario "Circular dependency (injected edge)" |
+| How ready is the whole estate today? | Readiness tools, Portfolio readiness |
+| Do the recovery checks catch a bad result? | Readiness tools, Failure exercise |
+| Has a stored result been altered? | Readiness tools, Verify evidence chain |
+
+All of these are forecasts or seeded simulations. [Research coverage](artifacts/arch/RESEARCH_COVERAGE.md) lists what is built, simulated and left out.
+
 ## Architecture
 
 ![RecoverReady decision and rehearsal architecture](artifacts/arch/architecture.svg)
