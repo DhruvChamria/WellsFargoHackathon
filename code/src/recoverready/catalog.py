@@ -288,8 +288,9 @@ def extend_fixtures(overlay, workloads, policies, jobs, points, targets, depende
         dependencies[key] = tuple(values)
 
 
-def load_catalog(archive_path: Path = ARCHIVE, overlay_path: Path = OVERLAY) -> Catalog:
-    archive_bytes, overlay_bytes = archive_path.read_bytes(), overlay_path.read_bytes()
+def load_catalog(archive_path: Path | bytes = ARCHIVE, overlay_path: Path = OVERLAY) -> Catalog:
+    archive_bytes = archive_path if isinstance(archive_path, bytes) else archive_path.read_bytes()
+    overlay_bytes = overlay_path.read_bytes()
     overlay = json.loads(overlay_bytes)
     with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
         workloads = indexed(archive, "workloads", parse_workload)

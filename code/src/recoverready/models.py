@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Status = Literal["MET", "AT_RISK", "FAILED", "BLOCKED"]
+DatasetId = Literal["organizer", "replay_baseline", "replay_integrity_failed"]
 Availability = Literal["available", "affected", "unavailable"]
 Identifier = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
 PositiveMinutes = Annotated[int, Field(ge=1, le=525600)]
@@ -183,6 +184,13 @@ class PointDecision(BaseModel):
     stored_bytes: int
     reasons: list[str]
     targets: list[TargetDecision]
+
+
+class DatasetInfo(BaseModel):
+    id: DatasetId
+    label: str
+    archive_sha256: str
+    seed: int | None = None
 
 
 class WorkloadResult(BaseModel):

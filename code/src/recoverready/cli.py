@@ -14,6 +14,7 @@ from .fixtures import (
     FIXTURES, PRESETS, SEED, FixtureError, build_fixtures, cleanup_fixtures, prepare_state, read_sealed, under,
 )
 from .protection import protection_status, run_due
+from .replay_catalogs import REPLAY_SEED, export_replay_packs
 from .store import Store
 
 
@@ -24,6 +25,8 @@ def configure() -> ArgumentParser:
         command = sub.add_parser(action)
         command.add_argument("--preset", required=True, choices=PRESETS)
         command.add_argument("--seed", type=int, default=SEED)
+    replay = sub.add_parser("catalog-fixtures", help="Export the two reproducible planner catalogs")
+    replay.add_argument("--seed", type=int, default=REPLAY_SEED)
     backup = sub.add_parser("backup")
     backup.add_argument("--tier", required=True, choices=("gold", "silver"))
     backup.add_argument("--fixture", required=True, choices=FIXTURES)
@@ -51,6 +54,8 @@ def main() -> int:
             result = {**result, "elapsed_s": round(monotonic() - start, 6)}
         elif args.operation == "cleanup":
             result = {"preset": args.preset, "removed": cleanup_fixtures(state, args.preset, args.seed)}
+        elif args.operation == "catalog-fixtures":
+            result = export_replay_packs(state, args.seed)
         else:
             catalog = load_catalog()
             store = Store(under(state, state / "recoverready.sqlite3"))
