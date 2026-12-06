@@ -1,6 +1,8 @@
 # RecoverReady demo · UC02 · Team T10
 
-The three-minute recording covers the Identity Services replay, a blocked cyber decision and two isolated validation exercises. The reviewer URL is pending publication.
+**Demo video:** https://youtu.be/5MC3dwIss78
+
+The three-minute recording covers the Identity Services replay, a blocked cyber decision, readiness tools, and two isolated validation exercises.
 
 For the live demo, start the app with `docker compose up --build` and open `http://127.0.0.1:8080`.
 
